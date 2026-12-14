@@ -4,13 +4,14 @@ import {
 } from '../ui.js';
 import { api, qs } from '../api.js';
 import { store, can, canDelete, listValues } from '../store.js';
-import { navigate } from '../router.js';
+import { navigate, parseHash } from '../router.js';
 import {
-  listPage, staffOptions, partnerOptions, countryOptions, serviceOptions,
+  listPage, pageHead, staffOptions, partnerOptions, countryOptions, serviceOptions,
   activityPanel, documentsPanel, customerPicker,
 } from './common.js';
 import { followupForm } from './leads.js';
 import { invoiceForm } from './invoices.js';
+import { pipelineBoard } from './board.js';
 
 export function fileForm(file, onDone, { customer, partner } = {}) {
   const editing = Boolean(file?.id);
@@ -57,16 +58,127 @@ export function fileForm(file, onDone, { customer, partner } = {}) {
   });
 }
 
+/**
+ * Two ways to look at the same files: the list for finding one, the board for
+ * seeing where the work is sitting. The choice rides in the URL so it survives
+ * a reload and can be linked to or saved as a view.
+ */
 export default function filesView() {
+  const query = { ...parseHash().query };
+  if (query.view === 'board') return boardView(query);
+  return listView();
+}
+
+function viewToggle(current) {
+  const go = (mode) => {
+    const q = { ...parseHash().query };
+    if (mode === 'board') q.view = 'board'; else delete q.view;
+    delete q.page;
+    navigate(`/files${qs(q)}`);
+  };
+  return el('div', { class: 'segmented', role: 'group', 'aria-label': 'View' }, [
+    el('button', { class: `segmented__btn${current === 'list' ? ' is-on' : ''}`, type: 'button',
+      text: '☰ List', onClick: () => go('list') }),
+    el('button', { class: `segmented__btn${current === 'board' ? ' is-on' : ''}`, type: 'button',
+      text: '▥ Board', onClick: () => go('board') }),
+  ]);
+}
+
+function boardView(query) {
+  const { view, page, limit, ...filters } = query;
+  const board = pipelineBoard({ query: filters });
+
+  const filterChips = el('div', { class: 'views' }, [
+    el('button', { class: `viewchip__save btn btn--sm${filters.assigned_to == store.user.id ? ' btn--primary' : ''}`,
+      text: 'Only mine',
+      onClick: () => {
+        const q = { ...parseHash().query };
+        if (String(q.assigned_to) === String(store.user.id)) delete q.assigned_to;
+        else q.assigned_to = store.user.id;
+        navigate(`/files${qs(q)}`);
+      } }),
+    el('button', { class: `viewchip__save btn btn--sm${filters.active === '1' ? ' btn--primary' : ''}`,
+      text: 'Open files only',
+      onClick: () => {
+        const q = { ...parseHash().query };
+        if (q.active === '1') delete q.active; else q.active = '1';
+        navigate(`/files${qs(q)}`);
+      } }),
+    Object.keys(filters).length ? el('button', { class: 'btn btn--sm btn--ghost', text: 'Clear filters',
+      onClick: () => navigate('/files?view=board') }) : null,
+  ]);
+
+  return el('div', { class: 'stack' }, [
+    pageHead('Pipeline board', 'Every file in the column of its current stage', [
+      viewToggle('board'),
+      can('files') ? el('button', { class: 'btn btn--primary', text: '+ Open file',
+        onClick: () => fileForm(null, (f) => navigate(`/files/${f.id}`)) }) : null,
+    ]),
+    filterChips,
+    board.node,
+  ]);
+}
+
+function listView() {
   return listPage({
     title: 'Files / Cases',
     subtitle: 'Track every application from draft to delivery',
     endpoint: '/api/files',
     route: 'files',
+    onNew: () => fileForm(null, (f) => navigate(`/files/${f.id}`)),
+    // Files are the one screen where a day's work arrives in batches — a
+    // morning's submissions all move to the next stage together, a colleague
+    // comes back from leave and takes over twenty cases at once.
+    bulk: can('files') ? {
+      actions: [
+        {
+          label: 'Assign to…',
+          run: (ids, done) => formModal({
+            title: `Assign ${ids.length} file(s)`,
+            submitLabel: 'Assign',
+            fields: [{ name: 'assigned_to', label: 'Staff member', type: 'select', required: true,
+              options: staffOptions(), span: true }],
+            onSubmit: async (values) => {
+              const r = await api.post('/api/files/bulk',
+                { action: 'assign', ids, assigned_to: values.assigned_to });
+              toast(r.summary); done();
+            },
+          }),
+        },
+        {
+          label: 'Move to status…',
+          run: (ids, done) => formModal({
+            title: `Move ${ids.length} file(s)`,
+            submitLabel: 'Move',
+            fields: [{ name: 'status', label: 'New status', type: 'select', required: true,
+              options: store.enums.file_statuses, span: true,
+              hint: 'Files already finished are not moved in a batch — reopen those one at a time' }],
+            onSubmit: async (values) => {
+              const r = await api.post('/api/files/bulk', { action: 'status', ids, status: values.status });
+              toast(r.summary); done();
+            },
+          }),
+        },
+        {
+          label: 'Set interview date…',
+          run: (ids, done) => formModal({
+            title: `Interview date for ${ids.length} file(s)`,
+            submitLabel: 'Set date',
+            fields: [{ name: 'value', label: 'Interview date', type: 'date', span: true,
+              hint: 'Leave empty to clear it' }],
+            onSubmit: async (values) => {
+              const r = await api.post('/api/files/bulk',
+                { action: 'interview_date', ids, value: values.value });
+              toast(r.summary); done();
+            },
+          }),
+        },
+      ],
+    } : null,
     searchPlaceholder: 'Search reference, customer name, passport or partner…',
     emptyText: 'No files match these filters',
     emptyIcon: '🗂',
-    actions: [can('files') ? el('button', {
+    actions: [viewToggle('list'), can('files') ? el('button', {
       class: 'btn btn--primary', text: '+ Open file',
       onClick: () => fileForm(null, (f) => navigate(`/files/${f.id}`)),
     }) : null],

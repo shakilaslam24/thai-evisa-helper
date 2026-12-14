@@ -2,6 +2,7 @@ import { el, clear, initials, toast, toastError, modal, closeModal, formModal, f
 import { api } from './api.js';
 import { store, isPartnerLogin, can } from './store.js';
 import { navigate } from './router.js';
+import { openPalette } from './palette.js';
 
 const NAV = [
   { group: 'Overview' },
@@ -59,12 +60,20 @@ export function buildShell() {
     el('div', { class: 'sidebar__foot', text: `Signed in as ${store.user.role}` }),
   ]);
 
+  /**
+   * The top bar no longer searches on its own — it opens the command palette.
+   *
+   * Two search boxes that behave differently is one too many, and the palette
+   * reaches more: records, screens and actions, with the keyboard. Clicking
+   * here and pressing Ctrl+K now land in the same place.
+   */
   const searchInput = el('input', {
-    type: 'search', placeholder: 'Search name, passport, phone, file, invoice…',
-    'aria-label': 'Global search', autocomplete: 'off',
-    onInput: (e) => scheduleSearch(e.target.value),
-    onFocus: (e) => { if (e.target.value.length >= 2) scheduleSearch(e.target.value); },
+    type: 'text', readonly: true, placeholder: 'Search or jump to…',
+    'aria-label': 'Search', autocomplete: 'off',
+    onFocus: (e) => { e.target.blur(); openPalette(); },
+    onClick: () => openPalette(),
   });
+  const searchKbd = el('span', { class: 'search__kbd', text: navigator.platform.startsWith('Mac') ? '⌘K' : 'Ctrl K' });
   const searchResults = el('div', { class: 'search__results', hidden: true });
 
   const notifyBtn = el('button', {
@@ -88,7 +97,7 @@ export function buildShell() {
       onClick: () => toggleSidebar(),
     }),
     el('div', { class: 'search' }, [
-      el('span', { class: 'search__icon', text: '⌕' }), searchInput, searchResults,
+      el('span', { class: 'search__icon', text: '⌕' }), searchInput, searchKbd, searchResults,
     ]),
     el('div', { class: 'topbar__spacer' }),
     notifyBtn,

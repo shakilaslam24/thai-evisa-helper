@@ -284,8 +284,17 @@ export function table({ columns, rows, empty = 'Nothing to show yet', emptyIcon 
       el('div', { class: 'empty__title', text: empty }),
     ]);
   }
-  const head = el('tr', {}, columns.map((c) =>
-    el('th', { class: c.align === 'right' ? 'num' : null, style: c.width ? `width:${c.width}` : null, text: c.label })));
+  // A column label may be a node (the select-all checkbox), so headers take
+  // content the same way body cells do rather than stringifying it.
+  const head = el('tr', {}, columns.map((c) => {
+    const th = el('th', {
+      class: c.align === 'right' ? 'num' : null,
+      style: c.width ? `width:${c.width}` : null,
+    });
+    if (c.label instanceof Node) th.append(c.label);
+    else th.textContent = c.label ?? '';
+    return th;
+  }));
 
   const body = el('tbody', {}, rows.map((row) => {
     const tr = el('tr', {

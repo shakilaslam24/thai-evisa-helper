@@ -38,7 +38,10 @@ app.use((req, res, next) => {
   // script execution.
   res.setHeader('Content-Security-Policy', [
     "default-src 'self'",
-    "script-src 'self'",
+    // 'wasm-unsafe-eval' is what lets the passport scanner compile its
+    // WebAssembly; it does not permit eval of JavaScript.
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
@@ -87,8 +90,39 @@ app.use('/api/payments', require('./routes/payments'));
 app.use('/api/reports', require('./routes/reports'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/activities', require('./routes/activities'));
+app.use('/api/views', require('./routes/views'));
 
 app.get('/api/health', (req, res) => res.json({ ok: true, time: new Date().toISOString() }));
+
+/**
+ * The passport scanner's engine, served from node_modules rather than copied
+ * into the repository.
+ *
+ * It is about 15 MB of WebAssembly and language data — too much to keep in git,
+ * and there is no reason to: npm install already fetches it. Serving it from
+ * our own origin matters, because the Content-Security-Policy above allows
+ * scripts and workers from 'self' only, and because an office should not need
+ * to reach a CDN to read a passport. Everything here is a static vendor file,
+ * so it is cached hard and never carries a session.
+ */
+const OCR_FILES = {
+  '/ocr/tesseract.js': 'tesseract.js/dist/tesseract.esm.min.js',
+  '/ocr/worker.js': 'tesseract.js/dist/worker.min.js',
+  '/ocr/core.wasm.js': 'tesseract.js-core/tesseract-core-simd-lstm.wasm.js',
+  '/ocr/core-fallback.wasm.js': 'tesseract.js-core/tesseract-core-lstm.wasm.js',
+  '/ocr/eng.traineddata.gz': '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
+};
+for (const [route, file] of Object.entries(OCR_FILES)) {
+  app.get(`/vendor${route}`, (req, res) => {
+    res.sendFile(require.resolve(file, { paths: [path.join(__dirname, '..')] }), {
+      maxAge: '365d', immutable: true,
+      headers: route.endsWith('.gz') ? { 'Content-Type': 'application/octet-stream' } : {},
+    }, (err) => { if (err) res.status(404).end(); });
+  });
+}
+// The worker asks for the language file by this exact name.
+app.get('/vendor/ocr/4.0.0_best_int/eng.traineddata.gz', (req, res) =>
+  res.redirect(301, '/vendor/ocr/eng.traineddata.gz'));
 
 app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'] }));
 

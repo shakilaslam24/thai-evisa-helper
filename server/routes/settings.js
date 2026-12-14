@@ -16,6 +16,7 @@ const COMPANY_KEYS = [
   'invoice_prefix', 'invoice_currency', 'invoice_footer', 'invoice_terms',
   'invoice_generated_note', 'invoice_show_qr', 'invoice_qr_caption',
   'file_prefix', 'public_tracking', 'tracking_url',
+  'wa_status_template', 'wa_payment_template', 'wa_documents_template', 'wa_welcome_template',
   'notify_followup_due', 'notify_meeting_reminder', 'notify_payment_due',
   'notify_interview_reminder', 'notify_missing_documents',
 ];

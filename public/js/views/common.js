@@ -1,4 +1,6 @@
-import { el, table, pagination, card, toastError, field, clear } from '../ui.js';
+import {
+  el, table, pagination, card, toast, toastError, field, clear, formModal, confirmDialog,
+} from '../ui.js';
 import { api, qs } from '../api.js';
 import { store, staffUsers, listValues, canDelete } from '../store.js';
 import { navigate, parseHash } from '../router.js';
@@ -28,13 +30,22 @@ export const sourceOptions = () => listValues('lead_source');
 export function listPage({
   endpoint, route: routeName, columns, filters = [], searchPlaceholder = 'Search…',
   emptyText, emptyIcon, onRowClick, summary, title, subtitle, actions = [], extraTop,
+  onNew, bulk, savedViews = true,
 }) {
   const query = { ...parseHash().query };
+  // `new=1` is how the command palette says "open the create form on arrival".
+  // It is consumed here rather than sent to the server.
+  const wantsNew = query.new === '1';
+  delete query.new;
   const state = { page: Number(query.page) || 1, limit: 25 };
 
   const tableHost = el('div');
   const pagerHost = el('div');
   const summaryHost = el('div');
+  const viewsHost = el('div', { class: 'views' });
+  const bulkHost = el('div');
+  let selected = new Set();
+  let lastRows = [];
 
   const applyToUrl = () => {
     const clean = {};
@@ -43,13 +54,63 @@ export function listPage({
     navigate(`/${routeName}${qs(clean)}`, { replace: true });
   };
 
+  /** The bar that appears once rows are ticked, and disappears when they are not. */
+  function paintBulk() {
+    clear(bulkHost);
+    if (!bulk || !selected.size) return;
+    bulkHost.append(el('div', { class: 'bulkbar' }, [
+      el('span', { class: 'bulkbar__count', text: `${selected.size} selected` }),
+      ...bulk.actions.map((a) => el('button', {
+        class: 'btn btn--sm', text: a.label,
+        onClick: () => a.run([...selected], () => { selected = new Set(); load(); }),
+      })),
+      el('div', { style: 'flex:1' }),
+      el('button', { class: 'btn btn--sm btn--ghost', text: 'Clear',
+        onClick: () => { selected = new Set(); load(); } }),
+    ]));
+  }
+
+  /** A tick column, prepended only when the screen asked for bulk actions. */
+  function withSelection(cols) {
+    if (!bulk) return cols;
+    const header = el('input', {
+      type: 'checkbox', 'aria-label': 'Select all on this page',
+      onChange: (e) => {
+        if (e.target.checked) for (const r of lastRows) selected.add(r.id);
+        else for (const r of lastRows) selected.delete(r.id);
+        load();
+      },
+    });
+    header.checked = lastRows.length > 0 && lastRows.every((r) => selected.has(r.id));
+    return [{
+      label: header, width: '38px',
+      render: (row) => {
+        const box = el('input', {
+          type: 'checkbox', 'aria-label': `Select ${row.reference_no || row.id}`,
+          onClick: (e) => e.stopPropagation(),
+          onChange: (e) => {
+            if (e.target.checked) selected.add(row.id); else selected.delete(row.id);
+            paintBulk();
+          },
+        });
+        box.checked = selected.has(row.id);
+        return box;
+      },
+    }, ...cols];
+  }
+
   async function load() {
     clear(tableHost).append(el('div', { class: 'spinner' }));
     try {
       const res = await api.get(`${endpoint}${qs({ ...query, page: state.page, limit: state.limit })}`);
+      lastRows = res.data;
+      // Ticks only survive while the row is still on screen, so the count can
+      // never claim more than the person can see.
+      if (bulk) selected = new Set([...selected].filter((id) => lastRows.some((r) => r.id === id)));
       clear(tableHost).append(table({
-        columns, rows: res.data, empty: emptyText, emptyIcon, onRowClick,
+        columns: withSelection(columns), rows: res.data, empty: emptyText, emptyIcon, onRowClick,
       }));
+      paintBulk();
       clear(pagerHost);
       const pager = pagination({
         page: res.page, limit: res.limit, total: res.total,
@@ -75,7 +136,7 @@ export function listPage({
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
       query.search = searchInput.value.trim();
-      state.page = 1; applyToUrl(); load();
+      state.page = 1; applyToUrl(); load(); paintViews();
     }, 250);
   });
 
@@ -83,7 +144,7 @@ export function listPage({
     const node = field({ ...f, value: query[f.name] ?? '', blank: f.blank || 'All' });
     node.querySelector('select,input').addEventListener('change', (e) => {
       query[f.name] = e.target.value;
-      state.page = 1; applyToUrl(); load();
+      state.page = 1; applyToUrl(); load(); paintViews();
     });
     return node;
   });
@@ -95,7 +156,7 @@ export function listPage({
       state.page = 1;
       searchInput.value = '';
       for (const n of filterNodes) n.querySelector('select,input').value = '';
-      applyToUrl(); load();
+      applyToUrl(); load(); paintViews();
     },
   });
 
@@ -105,14 +166,91 @@ export function listPage({
     resetBtn,
   ]);
 
+  /**
+   * Saved views.
+   *
+   * A view is the filter bar as it stands, under a name. People work the same
+   * few slices every day — "my overdue", "Thailand waiting on documents" — and
+   * rebuilding them each morning is the kind of friction that makes a CRM feel
+   * slow even when every query is fast.
+   */
+  async function paintViews() {
+    if (!savedViews) return;
+    clear(viewsHost);
+    let views = [];
+    try {
+      views = (await api.get(`/api/views?module=${routeName}`)).data || [];
+    } catch { views = []; }
+    const current = (() => {
+      const clean = {};
+      for (const [k, v] of Object.entries(query)) if (v) clean[k] = v;
+      return qs(clean).replace(/^\?/, '');
+    })();
+
+    for (const view of views) {
+      const isOn = view.query === current && current !== '';
+      viewsHost.append(el('div', { class: `viewchip${isOn ? ' is-on' : ''}` }, [
+        el('button', {
+          class: 'viewchip__go', type: 'button',
+          title: view.is_mine ? 'Your saved view' : `Shared by ${view.owner_name}`,
+          text: view.name,
+          onClick: () => navigate(`/${routeName}${view.query ? `?${view.query}` : ''}`),
+        }),
+        !view.is_mine ? el('span', { class: 'viewchip__by', text: '· shared' }) : null,
+        el('button', {
+          class: 'viewchip__x', type: 'button', 'aria-label': `Remove view ${view.name}`, text: '×',
+          onClick: async () => {
+            if (!await confirmDialog(`Remove the saved view “${view.name}”?`)) return;
+            try { await api.del(`/api/views/${view.id}`); toast('View removed'); paintViews(); }
+            catch (err) { toastError(err); }
+          },
+        }),
+      ]));
+    }
+
+    const hasFilter = current !== '';
+    viewsHost.append(el('button', {
+      class: 'btn btn--sm btn--ghost viewchip__save',
+      text: hasFilter ? '☆ Save this view' : '☆ Save a view',
+      disabled: !hasFilter,
+      title: hasFilter ? 'Keep these filters under a name' : 'Set some filters first',
+      onClick: () => formModal({
+        title: 'Save this view',
+        submitLabel: 'Save view',
+        fields: [
+          { name: 'name', label: 'Call it', required: true, span: true,
+            hint: 'What you would say out loud — "my overdue", "Thailand waiting on papers"' },
+          ...(['admin', 'manager'].includes(store.user?.role) ? [{
+            name: 'shared', label: 'Who sees it', type: 'select', required: true,
+            options: [{ value: '0', label: 'Just me' }, { value: '1', label: 'The whole team' }],
+            value: '0',
+          }] : []),
+        ],
+        onSubmit: async (values) => {
+          await api.post('/api/views', {
+            module: routeName, name: values.name, query: current, shared: values.shared === '1',
+          });
+          toast('View saved');
+          paintViews();
+        },
+      }),
+    }));
+  }
+
   load();
+  paintViews();
+  // A palette entry like "Add a lead" lands here with new=1; open the form once
+  // the screen has drawn so it does not flash behind the dialog.
+  if (wantsNew && typeof onNew === 'function') setTimeout(() => onNew(load), 0);
 
   return el('div', { class: 'stack' }, [
     pageHead(title, subtitle, actions),
     extraTop || null,
+    savedViews ? viewsHost : null,
     summaryHost,
     el('div', { class: 'card' }, [
       filterBar,
+      bulkHost,
       el('div', { class: 'card__body card__body--flush' }, tableHost),
       pagerHost,
     ]),

@@ -59,6 +59,7 @@ export default function partnersView() {
     subtitle: 'Agents and sub-agents submitting files through DreamFly',
     endpoint: '/api/partners',
     route: 'partners',
+    onNew: () => partnerForm(null, (p) => navigate(`/partners/${p.id}`)),
     searchPlaceholder: 'Search partner, company, phone or email…',
     emptyText: 'No partners match these filters',
     emptyIcon: '⇄',

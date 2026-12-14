@@ -2,6 +2,7 @@ import { loadSession, loadReferenceData, store } from './store.js';
 import { renderLogin } from './login.js';
 import { buildShell, renderNav, refreshNotifications, applyTheme } from './shell.js';
 import { route, setNotFound, startRouter } from './router.js';
+import { installPalette } from './palette.js';
 import { el } from './ui.js';
 
 import dashboardView from './views/dashboard.js';
@@ -74,6 +75,7 @@ async function startApp() {
   root.replaceChildren(shell);
   registerRoutes();
   startRouter(outlet, (parsed) => renderNav(parsed.name));
+  installPalette();
   refreshNotifications();
   // Poll quietly so reminders surface without the user reloading.
   setInterval(refreshNotifications, 60000);

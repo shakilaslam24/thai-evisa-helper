@@ -27,6 +27,18 @@ const DEFAULT_SETTINGS = {
   tracking_url: '',
   invoice_show_qr: '1',
   invoice_qr_caption: 'Scan to track your application',
+  // WhatsApp message templates. {name} {reference} {status} {amount} {due}
+  // {link} {company} are filled in before the message opens, and the wording is
+  // editable in Settings — this is what a client actually receives, so it
+  // should sound like the office, not like software.
+  wa_status_template: 'আসসালামু আলাইকুম {name},\n\nআপনার আবেদন {reference} এখন '
+    + '"{status}" অবস্থায় আছে।\n\nনিজে দেখতে: {link}\n\n— {company}',
+  wa_payment_template: 'আসসালামু আলাইকুম {name},\n\nআপনার ইনভয়েস {reference}-এ '
+    + '{due} বকেয়া আছে।\n\nঅনুগ্রহ করে পরিশোধ করে দিলে আমরা কাজ এগিয়ে নিতে পারি।\n\n— {company}',
+  wa_documents_template: 'আসসালামু আলাইকুম {name},\n\nআপনার ফাইল {reference}-এর জন্য '
+    + 'এই কাগজগুলো এখনো পাইনি:\n{documents}\n\nপাঠিয়ে দিলে ভালো হয়।\n\n— {company}',
+  wa_welcome_template: 'আসসালামু আলাইকুম {name},\n\n{company}-তে স্বাগতম। আপনার '
+    + 'আবেদনের কাজ শুরু হয়েছে, আমরা নিয়মিত জানাব।\n\n— {company}',
   invoice_currency: 'BDT',
   invoice_footer: 'Thank you for choosing DreamFly Consultancy.',
   invoice_terms: 'Payment is due within 7 days of the invoice date.',

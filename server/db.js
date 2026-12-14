@@ -380,6 +380,23 @@ const MIGRATIONS = [
     }
   }],
 
+  ['008-saved-views', () => {
+    // A filter someone uses every morning, kept so they do not rebuild it every
+    // morning. Stored per person; "shared" ones are offered to the whole team.
+    db.exec(`CREATE TABLE IF NOT EXISTS saved_views (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      module     TEXT NOT NULL,
+      name       TEXT NOT NULL,
+      query      TEXT NOT NULL,
+      shared     INTEGER NOT NULL DEFAULT 0,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      UNIQUE (user_id, module, name)
+    )`);
+    db.exec('CREATE INDEX IF NOT EXISTS idx_views_user ON saved_views(user_id, module)');
+  }],
+
   ['007-unique-passport', () => {
     if (!hasColumn('customers', 'deleted_at')) return;
     // A passport number identifies one traveller. Existing duplicates would make

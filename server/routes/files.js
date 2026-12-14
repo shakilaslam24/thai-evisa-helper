@@ -418,6 +418,103 @@ router.post('/:id/restore', requireRole('admin'), wrap((req, res) => {
   res.json({ data: db.prepare(`${SELECT} WHERE f.id = ?`).get(file.id) });
 }));
 
+/* ------------------------------ bulk actions ------------------------------ */
+
+/**
+ * One action across many files at once — assign a batch to a colleague, move a
+ * day's submissions to the next stage, set a shared interview date.
+ *
+ * Everything runs in a single transaction: either every file moves or none
+ * does, so a half-applied batch can never leave the board in a state nobody
+ * asked for. Each file is still checked individually, so one archived or
+ * finished file in the selection stops the batch rather than being skipped
+ * silently.
+ */
+const BULK_LIMIT = 200;
+
+router.post('/bulk', canWrite('files'), wrap((req, res) => {
+  const ids = Array.isArray(req.body.ids) ? [...new Set(req.body.ids.map(Number))].filter(Boolean) : [];
+  if (!ids.length) bad('Select at least one file');
+  if (ids.length > BULK_LIMIT) bad(`That is more than ${BULK_LIMIT} files at once`);
+
+  const action = clean(req.body.action);
+  const files = db.prepare(
+    `SELECT * FROM case_files WHERE id IN (${ids.map(() => '?').join(',')})`
+  ).all(...ids);
+  if (files.length !== ids.length) bad('Some of those files no longer exist — refresh and try again');
+  const archived = files.filter((f) => f.deleted_at);
+  if (archived.length) bad(`${archived.length} of those files are archived`);
+
+  const stamp = "updated_at = datetime('now','localtime'), updated_by = @by, version = version + 1";
+  let changed = 0;
+  let summary = '';
+
+  if (action === 'assign') {
+    const to = req.body.assigned_to ? Number(req.body.assigned_to) : null;
+    const staff = to ? db.prepare("SELECT name FROM users WHERE id = ? AND active = 1 AND role != 'partner'").get(to) : null;
+    if (to && !staff) bad('That staff member does not exist or is not active');
+    const run = db.transaction(() => {
+      const stmt = db.prepare(`UPDATE case_files SET assigned_to = @to, ${stamp} WHERE id = @id`);
+      for (const f of files) { stmt.run({ to, by: req.user.id, id: f.id }); changed += 1; }
+    });
+    run();
+    summary = to ? `assigned to ${staff.name}` : 'unassigned';
+    for (const f of files) {
+      logActivity('case_file', f.id, 'Bulk update', `Assigned staff: ${staff ? staff.name : 'nobody'}`, req.user.id);
+    }
+    if (to && to !== req.user.id) {
+      notify(to, { type: 'file_assigned', title: `${changed} file(s) assigned to you`,
+        body: `By ${req.user.name}`, link: '#/files?assigned_to=' + to });
+    }
+  } else if (action === 'status') {
+    const status = oneOf(clean(req.body.status), vocab.values('file_status'), 'status');
+    if (!status) bad('Choose a status');
+    // Reopening a finished file is a deliberate act one at a time, not something
+    // that should happen to twenty files because they were in the selection.
+    const closed = files.filter((f) => CLOSED_STATUSES.includes(f.status) && !CLOSED_STATUSES.includes(status));
+    if (closed.length) {
+      bad(`${closed.length} of those files are already finished (${closed[0].status}). `
+        + 'Reopen those one at a time so the change is deliberate.');
+    }
+    const run = db.transaction(() => {
+      const stmt = db.prepare(`UPDATE case_files SET status = @status,
+        completion_date = @completion, ${stamp} WHERE id = @id`);
+      for (const f of files) {
+        const completion = CLOSED_STATUSES.includes(status) && !f.completion_date
+          ? todayLocal() : f.completion_date;
+        stmt.run({ status, completion, by: req.user.id, id: f.id });
+        changed += 1;
+        logActivity('case_file', f.id, 'Status changed', `${f.status} → ${status} (bulk)`, req.user.id);
+      }
+    });
+    run();
+    summary = `moved to ${status}`;
+  } else if (action === 'interview_date' || action === 'submission_date' || action === 'embassy_date') {
+    const label = { interview_date: 'Interview date', submission_date: 'Submission date',
+      embassy_date: 'Embassy/VFS date' }[action];
+    // An empty box clears the date on purpose; a missing field is a caller that
+    // forgot to send it, and must not wipe the date on a whole batch by accident.
+    if (!Object.prototype.hasOwnProperty.call(req.body, 'value')) {
+      bad(`Choose a date for “${label}” — send it empty to clear it`);
+    }
+    const date = v.date(req.body.value, label);
+    const run = db.transaction(() => {
+      const stmt = db.prepare(`UPDATE case_files SET ${action} = @date, ${stamp} WHERE id = @id`);
+      for (const f of files) {
+        stmt.run({ date, by: req.user.id, id: f.id });
+        changed += 1;
+        logActivity('case_file', f.id, 'Bulk update', `${label}: ${date || 'cleared'}`, req.user.id);
+      }
+    });
+    run();
+    summary = date ? `${label.toLowerCase()} set to ${date}` : `${label.toLowerCase()} cleared`;
+  } else {
+    bad('Unknown bulk action');
+  }
+
+  res.json({ ok: true, changed, summary: `${changed} file(s) ${summary}` });
+}));
+
 /* --------------------------- document checklist --------------------------- */
 
 router.post('/:id/checklist', canWrite('files'), wrap((req, res) => {

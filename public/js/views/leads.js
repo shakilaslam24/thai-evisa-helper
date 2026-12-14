@@ -56,6 +56,7 @@ export default function leadsView() {
     subtitle: 'Every enquiry, from first contact to conversion',
     endpoint: '/api/leads',
     route: 'leads',
+    onNew: () => leadForm(null, (lead) => navigate(`/leads/${lead.id}`)),
     searchPlaceholder: 'Search name, phone, WhatsApp or email…',
     emptyText: 'No leads match these filters',
     emptyIcon: '◈',

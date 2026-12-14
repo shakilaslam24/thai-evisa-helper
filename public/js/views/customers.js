@@ -64,6 +64,7 @@ export default function customersView() {
     subtitle: 'Confirmed clients and their visa, tour and work package profiles',
     endpoint: '/api/customers',
     route: 'customers',
+    onNew: () => customerForm(null, (c) => navigate(`/customers/${c.id}`)),
     searchPlaceholder: 'Search name, passport number, phone or email…',
     emptyText: 'No customers match these filters',
     emptyIcon: '☺',

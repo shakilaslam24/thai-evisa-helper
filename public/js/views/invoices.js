@@ -238,6 +238,7 @@ export default function invoicesView() {
     subtitle: 'Bills raised to direct customers and B2B partners',
     endpoint: '/api/invoices',
     route: 'invoices',
+    onNew: () => invoiceForm(null, (i) => navigate(`/invoices/${i.id}`)),
     searchPlaceholder: 'Search invoice number, customer or partner…',
     emptyText: 'No invoices match these filters',
     emptyIcon: '🧾',
