@@ -7,6 +7,7 @@ import { parseList, serialiseList, labelFor, labelsFor, VISA_CATEGORIES } from "
 import { slugify, paragraphs, lines, flagEmoji, safeHref } from "../src/lib/format.ts";
 import { enquirySubmissionSchema } from "../src/lib/validation/enquiry.ts";
 import { parseMapEmbed } from "../src/lib/maps.ts";
+import { parseVerificationToken } from "../src/lib/verification.ts";
 
 describe("password hashing", () => {
   it("verifies a correct password", async () => {
@@ -258,5 +259,33 @@ describe("Google Maps embed", () => {
     const result = parseMapEmbed("<iframe width=600></iframe>");
     assert.equal(result.ok, false);
     if (!result.ok) assert.match(result.error, /no src/);
+  });
+});
+
+describe("ownership verification tag", () => {
+  it("takes the whole meta tag a provider shows you", () => {
+    assert.equal(
+      parseVerificationToken('<meta name="google-site-verification" content="AbC123_xyz" />'),
+      "AbC123_xyz",
+    );
+  });
+
+  it("takes a bare token too", () => {
+    assert.equal(parseVerificationToken("  AbC123_xyz "), "AbC123_xyz");
+  });
+
+  it("strips the quotes a half-copy leaves behind", () => {
+    assert.equal(parseVerificationToken('"AbC123_xyz"'), "AbC123_xyz");
+  });
+
+  it("treats an empty field as not set", () => {
+    assert.equal(parseVerificationToken("   "), "");
+  });
+
+  it("reads the same shape from any provider", () => {
+    assert.equal(
+      parseVerificationToken(`<meta name='facebook-domain-verification' content='fb0098xyz'>`),
+      "fb0098xyz",
+    );
   });
 });

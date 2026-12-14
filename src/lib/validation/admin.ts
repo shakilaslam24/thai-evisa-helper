@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseMapEmbed } from "@/lib/maps";
+import { parseVerificationToken } from "@/lib/verification";
 
 /** Shared field builders so admin schemas stay consistent. */
 const text = (max = 300) => z.string().trim().max(max).optional().default("");
@@ -65,8 +66,9 @@ export const globalSettingsSchema = z.object({
   linkedinUrl: url("LinkedIn URL"),
   officeHours: text(200),
   footerText: longText(600),
-  googleSiteVerification: text(200),
-  bingSiteVerification: text(200),
+  // Accept the whole <meta …> tag the provider shows you, or just the token.
+  googleSiteVerification: text(400).transform(parseVerificationToken),
+  bingSiteVerification: text(400).transform(parseVerificationToken),
   gaMeasurementId: text(40),
   gtmContainerId: text(40),
   metaPixelId: text(40),
@@ -308,6 +310,44 @@ export const teamMemberSchema = z.object({
 
 export const teamMemberDeleteSchema = z.object({
   id: required("Team member", 40),
+});
+
+/** Names that are already real routes and could never be served as a file. */
+const RESERVED_VERIFICATION_PATHS = new Set(["robots.txt", "sitemap.xml", "manifest.webmanifest"]);
+
+export const verificationFileSchema = z.object({
+  path: z
+    .string()
+    .trim()
+    .min(1, "Enter the filename exactly as the provider gave it.")
+    .max(120)
+    .refine((value) => !value.includes("/") && !value.includes("\\"), {
+      message: "Just the filename — it is served from the root of the site.",
+    })
+    .refine((value) => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value), {
+      message: "Letters, numbers, dots, dashes and underscores only.",
+    })
+    .refine((value) => /\.(html|txt)$/i.test(value), {
+      message: "The filename must end in .html or .txt.",
+    })
+    .refine((value) => !RESERVED_VERIFICATION_PATHS.has(value.toLowerCase()), {
+      message: "That name belongs to a page this site already serves.",
+    }),
+  // Angle brackets are refused so the stored line can never become markup on
+  // our own domain. Verification files are a single plain line.
+  content: z
+    .string()
+    .trim()
+    .min(1, "Paste the line the provider told you to put inside the file.")
+    .max(2000)
+    .refine((value) => !/[<>]/.test(value), {
+      message: "This should be one plain line, with no HTML in it.",
+    }),
+  note: text(160),
+});
+
+export const verificationFileDeleteSchema = z.object({
+  id: required("File", 40),
 });
 
 export const mediaUpdateSchema = z.object({

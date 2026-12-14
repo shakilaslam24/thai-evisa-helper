@@ -253,20 +253,20 @@ export function SettingsForm({ settings, media }: { settings: Settings; media: M
         <FieldGrid>
           <FullWidth>
             <Input
-              label="Google site verification token"
+              label="Google site verification"
               name="googleSiteVerification"
               defaultValue={kept("googleSiteVerification", settings.googleSiteVerification)}
               placeholder="e.g. AbCdEf123456…"
-              hint='In Search Console choose the "HTML tag" method, then paste only the content="…" value here.'
+              hint="Google Search Console and Google Business Profile → HTML tag. Paste the whole <meta …> tag, or just the code inside it."
               error={error("googleSiteVerification")}
             />
           </FullWidth>
           <FullWidth>
             <Input
-              label="Bing site verification token"
+              label="Bing site verification"
               name="bingSiteVerification"
               defaultValue={kept("bingSiteVerification", settings.bingSiteVerification)}
-              hint="Optional."
+              hint="Bing Webmaster Tools → HTML Meta Tag. Paste the whole tag, or just the code."
               error={error("bingSiteVerification")}
             />
           </FullWidth>

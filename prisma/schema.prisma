@@ -765,3 +765,25 @@ model EnquiryNote {
 
   @@index([enquiryId, createdAt])
 }
+
+/// A file a search engine or directory asks you to put at the root of the site
+/// to prove you own it — Google Business Profile and Search Console call this
+/// "HTML file" verification, and give you googleXXXX.html with one line in it.
+///
+/// Kept in the database rather than on disk so an administrator can add one
+/// without a deploy, and so it survives a rebuild. Served by
+/// src/app/site-verification/[file], which the proxy routes to.
+model VerificationFile {
+  id   String @id @default(cuid())
+  /// The filename exactly as the provider asked for, e.g. "google1a2b3c.html".
+  path String @unique
+  /// The single line the provider told you to put inside it.
+  content String
+  /// What it is for, so the next person knows before deleting it.
+  note String @default("")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([path])
+}

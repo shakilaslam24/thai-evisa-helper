@@ -4,6 +4,8 @@ import { PageBody, PageHeader, Panel } from "@/components/admin/ui";
 import { PageSeoForm } from "@/components/admin/seo-form";
 import { getSettings } from "@/lib/settings";
 import { SearchConsolePanel } from "@/components/admin/search-console-panel";
+import { VerificationFiles } from "@/components/admin/verification-files";
+import { deleteVerificationFileAction } from "./actions";
 
 export const metadata = { title: "SEO" };
 
@@ -21,7 +23,7 @@ export default async function SeoPage() {
   await requireAdmin();
 
   const now = new Date();
-  const [rows, media, settings, visaCount, tourCount] = await Promise.all([
+  const [rows, media, settings, visaCount, tourCount, verificationFiles] = await Promise.all([
     db.pageSeo.findMany(),
     db.media.findMany({
       orderBy: { createdAt: "desc" },
@@ -33,6 +35,10 @@ export default async function SeoPage() {
       where: { status: "published", isPlaceholder: false, noindex: false },
     }),
     db.tourPackage.count({ where: { status: "published", isPlaceholder: false, noindex: false } }),
+    db.verificationFile.findMany({
+      orderBy: { createdAt: "desc" },
+      select: { id: true, path: true, content: true, note: true },
+    }),
   ]);
 
   // Seven fixed marketing routes, plus every indexable visa and tour page.
@@ -62,6 +68,12 @@ export default async function SeoPage() {
             defaultTitle={settings.defaultSeoTitle}
             defaultDescription={settings.defaultSeoDescription}
             generatedAt={now.toISOString()}
+          />
+
+          <VerificationFiles
+            files={verificationFiles}
+            siteUrl={settings.origin}
+            deleteAction={deleteVerificationFileAction}
           />
 
           {PAGES.map((page) => (

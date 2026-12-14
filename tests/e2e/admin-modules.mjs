@@ -414,6 +414,72 @@ try {
     );
   }
 
+  // --------------------------- proving the site is ours, from the admin panel
+  // Adding the business to Google Maps asks you to verify ownership. One way
+  // is a file at the root of the site, whose name Google chooses — so it has
+  // to be addable without a developer, and it has to not break anything else.
+  await goAdmin("/admin/seo");
+  const verifyFile = "google1a2b3c4d5e6f.html";
+  const verifyLine = `google-site-verification: ${verifyFile}`;
+
+  if ((await page.locator(`a:has-text("/${verifyFile}")`).count()) === 0) {
+    await page.fill("#verification-path", verifyFile);
+    await page.fill("#verification-content", verifyLine);
+    await page.fill("#verification-note", "Automated check");
+    await page.click('button:has-text("Add file")');
+    await page.waitForTimeout(2500);
+  }
+
+  const served = await anonPage.goto(`${BASE}/${verifyFile}`, { waitUntil: "domcontentloaded" });
+  log("the verification file is served at the root", served?.status() === 200, `status=${served?.status()}`);
+  log(
+    "it contains exactly the line the provider asked for",
+    (await served?.text()) === verifyLine,
+  );
+
+  // The proxy that makes this possible must not have swallowed real routes.
+  for (const [path, label] of [
+    ["/robots.txt", "robots.txt"],
+    ["/sitemap.xml", "sitemap.xml"],
+    ["/manifest.webmanifest", "the web manifest"],
+  ]) {
+    const response = await anonPage.goto(BASE + path, { waitUntil: "domcontentloaded" });
+    log(`${label} still works`, response?.status() === 200, `status=${response?.status()}`);
+  }
+  const missing = await anonPage.goto(`${BASE}/does-not-exist`, { waitUntil: "domcontentloaded" });
+  const missingBody = await anonPage.textContent("body");
+  log(
+    "an unknown page still gets the designed 404",
+    missing?.status() === 404 && missingBody.includes("DreamFly"),
+  );
+
+  // A filename that is already a page must be refused, not shadow it.
+  await goAdmin("/admin/seo");
+  await page.fill("#verification-path", "robots.txt");
+  await page.fill("#verification-content", "anything");
+  await page.click('button:has-text("Add file")');
+  await page.waitForTimeout(2000);
+  log(
+    "a reserved filename is refused",
+    (await page.textContent("body")).includes("already serves"),
+  );
+
+  // Remove it again so a run leaves nothing behind.
+  await goAdmin("/admin/seo");
+  const removeVerify = page.locator(`li:has(a:has-text("/${verifyFile}")) button:has-text("Remove")`);
+  if (await removeVerify.count()) {
+    await removeVerify.first().click();
+    await page.waitForTimeout(2000);
+  }
+  const afterRemoval = await anonPage.goto(`${BASE}/${verifyFile}`, {
+    waitUntil: "domcontentloaded",
+  });
+  log(
+    "removing it stops it being served",
+    afterRemoval?.status() === 404,
+    `status=${afterRemoval?.status()}`,
+  );
+
   // ------------------------------------------ the map, pasted as Google gives it
   await goAdmin("/admin/settings");
   const mapSnippet =
