@@ -2,7 +2,7 @@
 
 ## What this application needs
 
-- **Node.js 20 or later** (developed and tested on 22)
+- **Node.js 20 or later** (developed and tested on 22, with npm 10 and 12)
 - **A persistent writable disk** for the SQLite database and uploaded media
 - **A reverse proxy** terminating TLS (nginx, Caddy, Cloudflare)
 
@@ -688,6 +688,14 @@ refuse to write to a database with none of this site's tables in it.
 Do not delete the file. Move it aside — `mv data/<file> data/<file>.crm` — and
 run `npx prisma migrate deploy` to create this site's own, then start the CRM
 from its own directory so it stops writing here.
+
+**"Could not locate the bindings file" / the database driver is missing.**
+From npm 12, a dependency's install script runs only if `package.json` lists
+it under `allowScripts`, and `better-sqlite3`'s is the one that compiles the
+database driver. An install where it was blocked looks clean and then fails at
+the first database call. The four packages that need scripts are listed in
+`package.json`; `npm install-scripts ls` should report nothing blocked. If it
+does, `rm -rf node_modules && npm ci`.
 
 **"The table `main.AdminUser` does not exist".** The schema was never created
 in the database being used. Run `npx prisma migrate deploy`, and if that

@@ -51,6 +51,14 @@ npm run dev                   # the port from .env (3100 by default)
 > The Prisma client is generated code and is not committed. `npm install` runs
 > `prisma generate` for you, so a fresh clone is ready to seed straight away.
 
+> **npm 12 and install scripts.** From npm 12, a dependency's install script
+> only runs if `package.json` lists it under `allowScripts`. Four are listed
+> here, and each is needed: `better-sqlite3` compiles the database driver,
+> `esbuild` fetches its platform binary, and `prisma` / `@prisma/engines`
+> place the query engine. Without them an install looks fine and then fails
+> at the first database call. `npm install-scripts ls` should report nothing
+> blocked; if it does, `npm run doctor` says so in plain words.
+
 ### Generate a session secret
 
 ```bash

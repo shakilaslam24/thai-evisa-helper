@@ -342,10 +342,20 @@ async function main() {
         await db.$disconnect();
       }
     } catch (error) {
-      fail(
-        "The database could not be read",
-        error instanceof Error ? error.message : String(error),
-      );
+      const message = error instanceof Error ? error.message : String(error);
+      // npm 12 blocks dependency install scripts unless package.json approves
+      // them, and better-sqlite3's is the one that compiles its native
+      // binding. Without it the module imports fine and then throws the first
+      // time a database is opened, which says nothing about the cause.
+      if (message.includes("bindings file")) {
+        fail(
+          "The database driver was never built",
+          "better-sqlite3 has no native binding.",
+          "Its install script was blocked. package.json approves it under `allowScripts`; reinstall with `rm -rf node_modules && npm ci`, and check `npm install-scripts ls` reports nothing blocked.",
+        );
+      } else {
+        fail("The database could not be read", message);
+      }
     }
   }
 
