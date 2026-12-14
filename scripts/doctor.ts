@@ -89,6 +89,35 @@ async function main() {
     // Not a git checkout, or git is unavailable. Not a fault.
   }
 
+  // Dependencies the manifest asks for, against what is actually installed.
+  // A pull that adds a package and is not followed by `npm ci` fails later, in
+  // the middle of a build, as "Module not found: Can't resolve 'nodemailer'" —
+  // which says nothing about the real cause.
+  try {
+    const manifest = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    const required = Object.keys({ ...manifest.dependencies, ...manifest.devDependencies });
+    const missing = required.filter(
+      (name) => !existsSync(path.join(ROOT, "node_modules", ...name.split("/"))),
+    );
+
+    if (!existsSync(path.join(ROOT, "node_modules"))) {
+      fail("Dependencies are not installed", "node_modules is missing.", "Run: npm ci");
+    } else if (missing.length > 0) {
+      fail(
+        "Dependencies are out of date",
+        `${missing.length} missing: ${missing.slice(0, 4).join(", ")}${missing.length > 4 ? ", ..." : ""}`,
+        "The last pull added packages. Run: npm ci",
+      );
+    } else {
+      ok("Dependencies", `${required.length} installed`);
+    }
+  } catch {
+    // An unreadable package.json is already reported above.
+  }
+
   const major = Number(process.versions.node.split(".")[0]);
   if (major >= 20) ok("Node version", process.version);
   else
