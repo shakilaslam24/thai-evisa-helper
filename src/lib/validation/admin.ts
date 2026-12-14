@@ -259,6 +259,24 @@ export const enquiryNoteSchema = z.object({
   body: required("Note", 2000),
 });
 
+export const enquiryReplySchema = z.object({
+  enquiryId: required("Enquiry", 40),
+  subject: required("Subject", 200),
+  body: required("Message", 8000),
+});
+
+export const enquiryAssignSchema = z.object({
+  id: required("Enquiry", 40),
+  // Empty means nobody — unassigning is a normal thing to want.
+  assignedToId: text(40),
+});
+
+export const enquiryFollowUpSchema = z.object({
+  id: required("Enquiry", 40),
+  // A plain date from <input type="date">; empty clears the reminder.
+  followUpAt: text(40),
+});
+
 export const mediaUpdateSchema = z.object({
   id: required("Media", 40),
   altText: text(300),

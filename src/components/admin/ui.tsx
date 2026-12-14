@@ -102,6 +102,10 @@ const STATUS_TONE: Record<string, string> = {
   converted: "border-transparent bg-[#0f6b3f]/10 text-[#0f6b3f]",
   closed: "border-line bg-surface-alt text-ink-subtle",
   sample: "border-transparent bg-[#8c1d18]/10 text-[#8c1d18]",
+  // Email replies
+  sent: "border-transparent bg-[#0f6b3f]/10 text-[#0f6b3f]",
+  queued: "border-line bg-surface-alt text-ink-muted",
+  failed: "border-transparent bg-[#8c1d18]/10 text-[#8c1d18]",
 };
 
 export function StatusBadge({ value, label }: { value: string; label?: string }) {

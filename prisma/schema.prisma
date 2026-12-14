@@ -36,6 +36,9 @@ model AdminUser {
   auditLogs AuditLog[]
   media     Media[]
 
+  assignedEnquiries Enquiry[]      @relation("EnquiryAssignee")
+  sentReplies       EnquiryReply[] @relation("ReplyAuthor")
+
   @@index([email])
 }
 
@@ -695,14 +698,55 @@ model Enquiry {
   externalState String @default("not_dispatched")
   externalSyncedAt DateTime?
 
+  // Who on the team owns this one, and when they said they would chase it.
+  assignedToId String?
+  followUpAt   DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  notes EnquiryNote[]
+  notes   EnquiryNote[]
+  replies EnquiryReply[]
+
+  assignedTo AdminUser? @relation("EnquiryAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
 
   @@index([type, status])
   @@index([createdAt])
   @@index([archived])
+  @@index([assignedToId])
+  @@index([followUpAt])
+}
+
+/// An email sent to the customer from inside the admin panel.
+///
+/// Kept beside the enquiry rather than in a mailbox so the whole exchange has
+/// one home: who replied, when, from which address, and whether it actually
+/// left. A failed send keeps its error so it can be read and retried instead
+/// of disappearing.
+model EnquiryReply {
+  id        String @id @default(cuid())
+  enquiryId String
+
+  toEmail String
+  subject String
+  body    String
+
+  /// "queued" | "sent" | "failed"
+  status String @default("queued")
+  error  String @default("")
+
+  sentByUserId String?
+  sentByName   String @default("")
+  fromEmail    String @default("")
+
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+
+  enquiry Enquiry    @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  sentBy  AdminUser? @relation("ReplyAuthor", fields: [sentByUserId], references: [id], onDelete: SetNull)
+
+  @@index([enquiryId, createdAt])
+  @@index([status])
 }
 
 model EnquiryNote {

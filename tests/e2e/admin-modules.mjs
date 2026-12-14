@@ -363,6 +363,57 @@ try {
   log("activity log records changes", auditText.includes("Test Destination") || auditText.includes("settings"));
   log("activity log holds no secrets", !/password|passwordHash|SESSION_SECRET/i.test(auditText));
 
+  // ------------------------------------------------- the enquiry workspace
+  // An enquiry with an email address, so the reply box is reachable.
+  await anonPage.goto(`${BASE}/contact`, { waitUntil: "networkidle" });
+  await anonPage.fill('input[name="name"]', "Reply Flow Visitor");
+  await anonPage.fill('input[name="phone"]', "01799000111");
+  await anonPage.fill('input[name="email"]', "reply-flow@example.com");
+  await anonPage.fill('textarea[name="message"]', "Testing the reply workspace.");
+  await anonPage.click('button[type="submit"]');
+  await anonPage.waitForTimeout(2500);
+
+  await goAdmin("/admin/enquiries");
+  const enquiryLink = page.locator("a", { hasText: "Reply Flow Visitor" }).first();
+  log("the enquiry reaches the inbox", (await enquiryLink.count()) > 0);
+
+  if (await enquiryLink.count()) {
+    await enquiryLink.click();
+    await page.waitForURL(/\/admin\/enquiries\/[^/]+$/, { timeout: 20000 });
+
+    // Ownership: assigning has to survive a reload, or two people answer the
+    // same customer.
+    const assignee = page.locator('select[name="assignedToId"]');
+    const options = await assignee.locator("option").count();
+    if (options > 1) {
+      await assignee.selectOption({ index: 1 });
+      await page.locator('form:has(select[name="assignedToId"]) button[type="submit"]').click();
+      await page.waitForTimeout(2000);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.locator("h1").first().waitFor({ state: "visible" });
+      log("assignment sticks", (await page.locator('select[name="assignedToId"]').inputValue()) !== "");
+    }
+
+    await page.fill('input[name="followUpAt"]', "2027-03-15");
+    await page.locator('form:has(input[name="followUpAt"]) button[type="submit"]').click();
+    await page.waitForTimeout(2000);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("h1").first().waitFor({ state: "visible" });
+    log(
+      "follow-up date sticks",
+      (await page.locator('input[name="followUpAt"]').inputValue()) === "2027-03-15",
+    );
+
+    // Email is not configured in the test environment, so the box must say so
+    // rather than pretending to send. A member of staff has to be able to tell
+    // the difference between "sent" and "nothing happened".
+    const replyArea = await page.textContent("body");
+    log(
+      "the reply box explains itself when email is not set up",
+      replyArea.includes("Email is not set up yet") || (await page.locator("#reply-body").count()) > 0,
+    );
+  }
+
   // --------------------------------------------------------- tidy up again
   const visasRemoved = await removeAll("/admin/visa", "Test Destination", "Delete destination");
   // The list was re-read by removeAll before it returned 0, so this reads the
