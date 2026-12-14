@@ -4,6 +4,8 @@ type Props = {
   gaMeasurementId: string;
   gtmContainerId: string;
   metaPixelId: string;
+  googleAdsId: string;
+  googleAdsConversionLabel: string;
 };
 
 /**
@@ -14,12 +16,24 @@ type Props = {
  * (brief §24). All tags load with `afterInteractive` so they stay off the
  * critical path and out of the LCP measurement.
  */
-export function Analytics({ gaMeasurementId, gtmContainerId, metaPixelId }: Props) {
+export function Analytics({
+  gaMeasurementId,
+  gtmContainerId,
+  metaPixelId,
+  googleAdsId,
+  googleAdsConversionLabel,
+}: Props) {
   const ga = gaMeasurementId.trim();
   const gtm = gtmContainerId.trim();
   const pixel = metaPixelId.trim();
+  const ads = googleAdsId.trim();
+  const adsLabel = googleAdsConversionLabel.trim();
 
-  if (!ga && !gtm && !pixel) return null;
+  if (!ga && !gtm && !pixel && !ads) return null;
+
+  // GA4 and Google Ads share one gtag library. Load it once, for whichever is
+  // configured, unless Tag Manager is doing it.
+  const needsGtag = (ga || ads) && !gtm;
 
   return (
     <>
@@ -32,17 +46,27 @@ j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNo
         </Script>
       ) : null}
 
-      {ga && !gtm ? (
+      {needsGtag ? (
         <>
           <Script
-            src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga)}`}
+            src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga || ads)}`}
             strategy="afterInteractive"
           />
-          <Script id="df-ga4" strategy="afterInteractive">
+          <Script id="df-gtag" strategy="afterInteractive">
             {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}
-gtag('js',new Date());gtag('config',${JSON.stringify(ga)},{anonymize_ip:true});`}
+gtag('js',new Date());${ga ? `gtag('config',${JSON.stringify(ga)},{anonymize_ip:true});` : ""}${
+              ads ? `gtag('config',${JSON.stringify(ads)});` : ""
+            }`}
           </Script>
         </>
+      ) : null}
+
+      {ads ? (
+        /* Read by reportEnquiryConversion when a form is submitted. Inline and
+           before interaction, so a fast submit cannot outrun it. */
+        <Script id="df-ads-config" strategy="beforeInteractive">
+          {`window.__dreamflyAds=${JSON.stringify({ awId: ads, label: adsLabel })};`}
+        </Script>
       ) : null}
 
       {pixel ? (

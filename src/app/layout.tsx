@@ -70,6 +70,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           gaMeasurementId={settings.gaMeasurementId}
           gtmContainerId={settings.gtmContainerId}
           metaPixelId={settings.metaPixelId}
+          googleAdsId={settings.googleAdsId}
+          googleAdsConversionLabel={settings.googleAdsConversionLabel}
         />
       </body>
     </html>

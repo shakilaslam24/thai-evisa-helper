@@ -121,6 +121,11 @@ model GlobalSettings {
   gtmContainerId  String @default("")
   metaPixelId     String @default("")
 
+  /// Google Ads: the AW- conversion id, and the label of the conversion action
+  /// that counts an enquiry. Both come from the Google Ads tag setup screen.
+  googleAdsId              String @default("")
+  googleAdsConversionLabel String @default("")
+
   defaultSeoTitle       String  @default("")
   defaultSeoDescription String  @default("")
   defaultSocialImageId  String?

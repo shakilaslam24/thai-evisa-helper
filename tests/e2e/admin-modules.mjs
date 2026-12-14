@@ -414,6 +414,58 @@ try {
     );
   }
 
+  // ------------------------------------- marketing: admin set, site honours
+  // The question this answers is the one the agency actually asked: when I
+  // change something here, does it work out there? Ad tags are the sharpest
+  // version of it — a conversion that silently never fires looks exactly like
+  // an ad that is not working.
+  await goAdmin("/admin/settings");
+  await page.fill('input[name="googleAdsId"]', "AW-111222333");
+  await page.fill('input[name="googleAdsConversionLabel"]', "TestLabel_xyz");
+  await page.fill('input[name="metaPixelId"]', "123456789012345");
+  await page.click('button:has-text("Save settings")');
+  await page.waitForTimeout(3000);
+
+  const visitor = await browser.newContext();
+  const visitorPage = await visitor.newPage();
+  // Stand in for the real tags, which a test machine cannot reach anyway.
+  await visitorPage.addInitScript(() => {
+    window.__conversions = [];
+    window.gtag = (...args) => window.__conversions.push(["gtag", ...args]);
+    window.fbq = (...args) => window.__conversions.push(["fbq", ...args]);
+    window.dataLayer = { push: (entry) => window.__conversions.push(["dataLayer", entry]) };
+  });
+  await visitorPage.goto(`${BASE}/contact`, { waitUntil: "networkidle" });
+
+  const adsConfig = await visitorPage.evaluate(() => window.__dreamflyAds ?? null);
+  log(
+    "the Google Ads ID set in admin reaches the page",
+    adsConfig?.awId === "AW-111222333" && adsConfig?.label === "TestLabel_xyz",
+    JSON.stringify(adsConfig),
+  );
+
+  await visitorPage.fill('input[name="name"]', "Conversion Probe");
+  await visitorPage.fill('input[name="phone"]', "01788000222");
+  await visitorPage.fill('textarea[name="message"]', "Checking conversion reporting.");
+  await visitorPage.click('button[type="submit"]');
+  await visitorPage.waitForTimeout(3500);
+
+  const reported = JSON.stringify(await visitorPage.evaluate(() => window.__conversions ?? []));
+  log("an enquiry reports a Google Ads conversion", reported.includes("AW-111222333/TestLabel_xyz"));
+  log("an enquiry reports generate_lead to GA4", reported.includes("generate_lead"));
+  log("an enquiry pushes an event for Tag Manager", reported.includes("dreamfly_enquiry"));
+  log("an enquiry reports a Lead to Meta", reported.includes('"fbq","track","Lead"'));
+  await visitor.close();
+
+  // Put the marketing fields back, so a run leaves no fake IDs behind.
+  await goAdmin("/admin/settings");
+  await page.fill('input[name="googleAdsId"]', "");
+  await page.fill('input[name="googleAdsConversionLabel"]', "");
+  await page.fill('input[name="metaPixelId"]', "");
+  await page.click('button:has-text("Save settings")');
+  await page.waitForTimeout(2500);
+  log("marketing fields clear again", (await page.inputValue('input[name="googleAdsId"]')) === "");
+
   // ----------------------------------------------------- team and access
   // An agency locked out of its own website is the worst outcome here, so the
   // rules that prevent it are checked rather than assumed.

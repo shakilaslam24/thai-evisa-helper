@@ -54,6 +54,8 @@ export const globalSettingsSchema = z.object({
   gaMeasurementId: text(40),
   gtmContainerId: text(40),
   metaPixelId: text(40),
+  googleAdsId: text(40),
+  googleAdsConversionLabel: text(60),
   defaultSeoTitle: text(200),
   defaultSeoDescription: longText(400),
   siteUrl: url("Site URL"),

@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { readAttribution } from "@/lib/attribution";
+import { reportEnquiryConversion } from "@/lib/conversions";
 
 export type SubmitState =
   | { status: "idle" }
@@ -85,6 +86,11 @@ export function useEnquiryForm(type: string, options: Options = {}) {
         form.reset();
         startedAt.current = Date.now();
         setState({ status: "success", values });
+
+        // Here rather than in each form: six forms would mean six chances to
+        // forget, and a missing conversion is invisible until someone asks why
+        // the ad spend has no results against it.
+        reportEnquiryConversion(type);
         options.onSuccess?.(values);
       } catch {
         setState({

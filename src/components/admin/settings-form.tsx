@@ -39,6 +39,8 @@ type Settings = {
   gaMeasurementId: string;
   gtmContainerId: string;
   metaPixelId: string;
+  googleAdsId: string;
+  googleAdsConversionLabel: string;
   defaultSeoTitle: string;
   defaultSeoDescription: string;
   siteUrl: string;
@@ -297,9 +299,32 @@ export function SettingsForm({ settings, media }: { settings: Settings; media: M
             hint="For Facebook and Instagram campaign tracking."
             error={error("metaPixelId")}
           />
+          <Input
+            label="Google Ads conversion ID"
+            name="googleAdsId"
+            defaultValue={kept("googleAdsId", settings.googleAdsId)}
+            placeholder="AW-123456789"
+            hint="From Google Ads → Tools → Conversions → your action → tag setup."
+            error={error("googleAdsId")}
+          />
+          <Input
+            label="Google Ads conversion label"
+            name="googleAdsConversionLabel"
+            defaultValue={kept("googleAdsConversionLabel", settings.googleAdsConversionLabel)}
+            placeholder="AbC-D_efGhIjKlMnOp"
+            hint="The label beside the ID on the same screen. Leave empty to count against the account only."
+            error={error("googleAdsConversionLabel")}
+          />
         </FieldGrid>
         <p className="field-hint mt-4">
           If a Tag Manager ID is set, GA4 is left to Tag Manager rather than loaded twice.
+        </p>
+        <p className="field-hint mt-2">
+          Every enquiry sent from the website reports a conversion to whichever of these are set —
+          Google Ads, GA4 (<code className="font-mono text-[0.75rem]">generate_lead</code>), Tag
+          Manager (<code className="font-mono text-[0.75rem]">dreamfly_enquiry</code>) and Meta (
+          <code className="font-mono text-[0.75rem]">Lead</code>). Nothing is sent if the field is
+          empty.
         </p>
       </Panel>
 
