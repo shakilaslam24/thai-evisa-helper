@@ -70,6 +70,7 @@ export default async function B2bPage() {
   return (
     <>
       <PageHero
+        seed={6}
         eyebrow="B2B Services"
         title="Your Travel Business,"
         titleAccent="Our Support."

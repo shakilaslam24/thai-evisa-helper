@@ -38,6 +38,7 @@ export default async function AirTicketHotelPage() {
   return (
     <>
       <PageHero
+        seed={9}
         eyebrow="Air Ticket & Hotel"
         title="Tell us the route."
         titleAccent="We'll do the rest."

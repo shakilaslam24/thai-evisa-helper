@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { IconArrowRight } from "@/components/ui/icons";
 import { WhatsAppLink } from "@/components/site/whatsapp-link";
-import { BrandPanel } from "@/components/ui/brand-panel";
+import { HeroScene } from "@/components/ui/hero-scene";
 import { safeHref } from "@/lib/format";
 
 type ImageRef = {
@@ -113,7 +113,7 @@ export function Hero(props: Props) {
         </div>
 
         {/* Visual */}
-        <div className="relative min-h-[300px] sm:min-h-[400px] lg:min-h-0">
+        <div className="relative min-h-[16rem] sm:min-h-[22rem] lg:min-h-0">
           {videoUrl ? (
             <video
               className="absolute inset-0 h-full w-full object-cover"
@@ -143,7 +143,7 @@ export function Hero(props: Props) {
               />
             </picture>
           ) : (
-            <BrandPanel seed={1} />
+            <HeroScene />
           )}
 
           {/* Hairline separating the visual from the copy on large screens */}

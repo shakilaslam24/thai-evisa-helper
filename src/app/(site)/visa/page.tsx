@@ -45,6 +45,7 @@ export default async function VisaListingPage() {
   return (
     <>
       <PageHero
+        seed={2}
         eyebrow="Visa Services"
         title="Where would you like"
         titleAccent="to go?"
@@ -74,6 +75,7 @@ export default async function VisaListingPage() {
                       <MediaImage
                         media={destination.coverImage}
                         alt={`${destination.countryName} visa services`}
+                        country={destination.countryCode || destination.countryName}
                         seed={index}
                         sizes="(max-width: 640px) 46vw, (max-width: 1024px) 30vw, 22vw"
                         className="img-zoom"

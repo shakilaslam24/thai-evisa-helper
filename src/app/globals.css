@@ -98,8 +98,11 @@
 /* Vertical rhythm. Kept outside @theme so it cannot collide with Tailwind's
    --spacing-* scale namespace; referenced directly by the layout classes. */
 :root {
-  --section-space:    clamp(4.5rem, 3rem + 6vw, 8.5rem);
-  --section-space-sm: clamp(3rem, 2rem + 4vw, 5.5rem);
+  /* Two sections stacked means twice this between them, so 8.5rem read as
+     272px of nothing on a wide screen and left the page feeling unfinished
+     rather than spacious. */
+  --section-space:    clamp(3.5rem, 2.25rem + 4.2vw, 6.25rem);
+  --section-space-sm: clamp(2.5rem, 1.75rem + 2.6vw, 4rem);
   --gutter:           clamp(1.25rem, 0.75rem + 2vw, 2.5rem);
 }
 

@@ -47,6 +47,7 @@ export default async function AboutPage() {
   return (
     <>
       <PageHero
+        seed={3}
         eyebrow="About Us"
         title={page?.heroHeading || `About ${settings.companyName}`}
         crumbs={CRUMBS}

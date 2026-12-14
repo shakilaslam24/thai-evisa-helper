@@ -42,6 +42,7 @@ export default async function ContactPage() {
   return (
     <>
       <PageHero
+        seed={7}
         eyebrow="Contact"
         title="Let's Talk"
         titleAccent="Travel."

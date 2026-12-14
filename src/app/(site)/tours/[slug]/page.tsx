@@ -71,6 +71,7 @@ export default async function TourDetailPage({ params }: Props) {
   return (
     <>
       <PageHero
+        country={tour.country || tour.destination}
         eyebrow={tour.destination || "Tour Package"}
         title={tour.name}
         crumbs={crumbs}

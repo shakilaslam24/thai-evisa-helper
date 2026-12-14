@@ -9,6 +9,7 @@ type Tour = {
   slug: string;
   name: string;
   destination: string;
+  country: string;
   duration: string;
   startingPrice: string;
   currency: string;
@@ -56,6 +57,7 @@ export function FeaturedTours({
                       <MediaImage
                         media={tour.coverImage}
                         alt={tour.name}
+                        country={tour.country || tour.destination}
                         seed={index + 2}
                         sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 30vw"
                         className="img-zoom"

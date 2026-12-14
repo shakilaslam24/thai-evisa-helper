@@ -97,6 +97,7 @@ export default async function VisaDetailPage({ params }: Props) {
   return (
     <>
       <PageHero
+        country={visa.countryCode || visa.countryName}
         eyebrow="Visa Services"
         title={`${visa.countryName} Visa`}
         crumbs={crumbs}
@@ -134,6 +135,7 @@ export default async function VisaDetailPage({ params }: Props) {
                   <MediaImage
                     media={visa.coverImage}
                     alt={`${visa.countryName} visa services`}
+                    country={visa.countryCode || visa.countryName}
                     sizes="(max-width: 1024px) 92vw, 60vw"
                     priority
                   />

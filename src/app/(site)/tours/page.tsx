@@ -44,6 +44,7 @@ export default async function ToursListingPage() {
   return (
     <>
       <PageHero
+        seed={5}
         eyebrow="Tour Packages"
         title="Journeys worth"
         titleAccent="taking."
@@ -64,6 +65,7 @@ export default async function ToursListingPage() {
                       <MediaImage
                         media={tour.coverImage}
                         alt={tour.name}
+                        country={tour.country || tour.destination}
                         seed={index}
                         sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 30vw"
                         className="img-zoom"

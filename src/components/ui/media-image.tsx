@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { BrandPanel } from "./brand-panel";
+import { DestinationArt } from "./destination-art";
 
 type MediaLike =
   | {
@@ -18,16 +18,20 @@ type Props = {
   className?: string;
   sizes: string;
   priority?: boolean;
-  /** Varies the fallback panel composition. */
+  /** Varies the fallback artwork when there is no country. */
   seed?: number;
-  fallbackTone?: "navy" | "light";
+  /** ISO code or country name — picks the fallback artwork's motif. */
+  country?: string | null;
   fallbackLabel?: string;
 };
 
 /**
- * Renders a CMS image, or the designed brand panel when none is set.
- * Always `fill`, so the caller owns the aspect ratio and there is no layout
- * shift while the image decodes.
+ * Renders a CMS image, or the destination artwork when none is set. Always
+ * `fill`, so the caller owns the aspect ratio and there is no layout shift
+ * while the image decodes.
+ *
+ * Pass `country` wherever one is known: it is what stops a row of destination
+ * cards rendering the same drawing four times.
  */
 export function MediaImage({
   media,
@@ -36,12 +40,12 @@ export function MediaImage({
   sizes,
   priority = false,
   seed = 0,
-  fallbackTone = "navy",
+  country,
   fallbackLabel,
 }: Props) {
   if (!media?.url) {
     return (
-      <BrandPanel seed={seed} tone={fallbackTone} label={fallbackLabel} className={className} />
+      <DestinationArt seed={seed} country={country} label={fallbackLabel} className={className} />
     );
   }
 

@@ -54,6 +54,7 @@ export function PopularVisas({
                   <MediaImage
                     media={destination.coverImage}
                     alt={`${destination.countryName} visa services`}
+                    country={destination.countryCode || destination.countryName}
                     seed={index}
                     sizes="(max-width: 640px) 46vw, (max-width: 1024px) 30vw, 22vw"
                     className="img-zoom"
