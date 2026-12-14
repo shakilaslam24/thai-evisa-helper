@@ -14,6 +14,9 @@
 import { chromium } from "playwright";
 import { BASE } from "./base-url.mjs";
 
+const EMAIL = process.env.ADMIN_EMAIL ?? "dreamflyhelp@gmail.com";
+const PASSWORD = process.env.ADMIN_PASSWORD ?? "DreamFly2026!Admin";
+
 const results = [];
 const log = (name, pass, detail = "") => {
   results.push({ name, pass });
@@ -68,6 +71,29 @@ try {
   // HSTS must not reach into subdomains: the CRM lives on one and this site
   // must not change how a browser reaches it.
   log("HSTS does not claim subdomains", !hsts.includes("includeSubDomains"));
+
+  // The session cookie's Secure flag has to match the origin it is served on.
+  // Marked Secure over http, Chrome keeps it on localhost and Safari throws it
+  // away — which logged an administrator out on every click while every
+  // Chromium test passed.
+  const signIn = await ctx.newPage();
+  await signIn.goto(`${BASE}/admin/login`, { waitUntil: "domcontentloaded" });
+  await signIn.fill("#email", EMAIL);
+  await signIn.fill("#password", PASSWORD);
+  await signIn.click('button[type="submit"]');
+  await signIn.waitForURL(`${BASE}/admin`, { timeout: 20000 }).catch(() => {});
+  const session = (await ctx.cookies()).find((c) => c.name === "dreamfly_web_admin_session");
+  log("sign-in sets a session cookie", Boolean(session));
+  if (session) {
+    log(
+      isHttps ? "session cookie is Secure on https" : "session cookie is not Secure on http",
+      session.secure === isHttps,
+      `secure=${session.secure}`,
+    );
+    log("session cookie is httpOnly", session.httpOnly);
+    log("session cookie is host-only", !session.domain.startsWith("."), session.domain);
+  }
+  await signIn.close();
   log("X-Frame-Options DENY", h["x-frame-options"] === "DENY");
   log("nosniff", h["x-content-type-options"] === "nosniff");
   log("referrer policy set", Boolean(h["referrer-policy"]));

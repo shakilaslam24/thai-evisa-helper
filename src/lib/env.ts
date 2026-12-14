@@ -22,8 +22,20 @@ const isProduction = process.env.NODE_ENV === "production";
 /** Dev-only fallback so `npm run dev` works before .env is written. */
 const DEV_SESSION_SECRET = "dreamfly-development-secret-do-not-use-in-production";
 
+/**
+ * Is the site actually reached over https?
+ *
+ * This decides the session cookie's `Secure` flag, and NODE_ENV is the wrong
+ * question: `npm start` is production mode, but a local review runs it over
+ * http://localhost. Chrome treats localhost as a secure context and keeps a
+ * Secure cookie anyway; Safari discards it, so every click after signing in
+ * landed back on the login page — and every Chromium test passed.
+ */
+const isSecureOrigin = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().startsWith("https://");
+
 export const env = {
   isProduction,
+  isSecureOrigin,
   databaseUrl: resolveDatabaseUrl(process.env.DATABASE_URL),
   // Required in production: a missing value would publish localhost canonical
   // URLs, a localhost sitemap and localhost Open Graph tags — silently, and to

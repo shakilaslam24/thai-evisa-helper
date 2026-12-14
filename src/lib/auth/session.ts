@@ -33,6 +33,32 @@ function digest(token: string): string {
   return createHash("sha256").update(`${token}${env.sessionSecret}`).digest("hex");
 }
 
+/**
+ * Should the session cookie be marked `Secure`?
+ *
+ * Not `NODE_ENV`, which is what this used to ask. `npm start` is production
+ * mode, but a local review runs it over http://localhost — and a Secure cookie
+ * served over http is kept by Chrome, which treats localhost as a secure
+ * context, and thrown away by Safari. The result was an administrator being
+ * returned to the sign-in page on every click in Safari while every Chromium
+ * test passed.
+ *
+ * Two signals, and the flag is only ever added, never removed:
+ *
+ *  - `NEXT_PUBLIC_SITE_URL` is baked into the build. On a correctly deployed
+ *    server it already says https, and that is enough on its own.
+ *  - Behind a proxy that terminates TLS, the build may not know. Then the
+ *    request says so — but only where TRUST_PROXY marks the proxy as ours,
+ *    since otherwise anyone could send the header and talk the cookie down.
+ */
+async function servedOverHttps(): Promise<boolean> {
+  if (env.isSecureOrigin) return true;
+  if (process.env.TRUST_PROXY !== "1") return false;
+
+  const forwarded = (await headers()).get("x-forwarded-proto");
+  return forwarded?.split(",")[0]?.trim().toLowerCase() === "https";
+}
+
 export async function createSession(
   userId: string,
   meta: { ip?: string; userAgent?: string } = {},
@@ -53,7 +79,7 @@ export async function createSession(
   const store = await cookies();
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: env.isProduction,
+    secure: await servedOverHttps(),
     sameSite: "lax",
     path: "/",
     // No `domain`: host-only, so this session never reaches another subdomain.
