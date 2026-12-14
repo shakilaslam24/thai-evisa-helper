@@ -24,10 +24,38 @@ Hostinger sells two very different things. Only one of them runs this site.
 | Web Hosting (Premium / Business / Cloud — the cPanel/hPanel shared plans) | **No**          | Shared plans run PHP behind Apache/LiteSpeed. There is no long-running Node.js process to serve a Next.js app, no way to bind port 3000, and no shell service manager. Their "Node.js app" tool, where offered, restarts the process on its own schedule and gives no guarantee that the `data/` directory survives. |
 | **VPS (KVM 1 or larger)**                                                 | **Yes**         | A full Ubuntu server: root shell, a persistent disk, systemd, and your own nginx. This is what the rest of this document assumes.                                                                                                                                                                                    |
 
-**KVM 1** (1 vCPU, 4 GB RAM, 50 GB NVMe) is enough: the site serves static and
-ISR-cached HTML, the database is SQLite, and there are no third-party requests.
-`next build` is the heaviest moment; 4 GB covers it comfortably. Move up only if
-you later add PostgreSQL on the same box.
+### Sizing it, for this site and the CRM together
+
+Measured on this codebase rather than guessed:
+
+|                             |                                                                 |
+| --------------------------- | --------------------------------------------------------------- |
+| Website serving, idle       | ~300 MB                                                         |
+| Website serving, under load | ~305 MB — it barely moves; pages are static or ISR-cached       |
+| `npm run build`             | **~1.5 GB peak**, the heaviest moment on the machine            |
+| Website on disk             | ~1 GB (node_modules 925 MB, `.next` 79 MB, database under 1 MB) |
+
+The CRM is a second Node process with its own SQLite file, so budget something
+similar again for it — call it 300 MB serving and a few hundred MB on disk.
+
+That gives, for both on one box: roughly 1 GB of RAM in steady use including
+Ubuntu and nginx, and a peak of about 2 GB during a deploy — and only because
+**Updating** stops the website before building, which frees its 300 MB while
+the build runs.
+
+**KVM 1** (1 vCPU, 4 GB RAM, 50 GB NVMe) is therefore enough for both, with
+room to spare. **KVM 2** (2 vCPU, 8 GB) is the comfortable choice: builds
+finish faster on two cores, and you are not thinking about memory when the CRM
+grows. Either is far cheaper than two separate servers, and the two
+applications are already kept apart — see **Running alongside the CRM**.
+
+Disk is not the constraint: ~1 GB for the website, the CRM beside it, about
+3 GB for Ubuntu, and backups that hard-link unchanged media. 50 GB leaves
+years of headroom.
+
+One warning on the smaller sizes: a 1 GB or 2 GB VPS will serve both
+applications perfectly well and then fail during a deploy, when the build
+wants 1.5 GB on its own. If you are ever on one, add swap before building.
 
 Choose **Ubuntu 24.04** as the VPS template (plain, not the "with cPanel" or
 "with CyberPanel" images — a control panel would fight nginx for port 80).
