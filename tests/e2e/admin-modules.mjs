@@ -414,6 +414,49 @@ try {
     );
   }
 
+  // ----------------------------------------------------- team and access
+  // An agency locked out of its own website is the worst outcome here, so the
+  // rules that prevent it are checked rather than assumed.
+  await removeAll("/admin/team", "Access Probe", "Remove");
+  await goAdmin("/admin/team");
+  await page.fill("#member-name", "Access Probe");
+  await page.fill("#member-email", "access-probe@example.com");
+  await page.selectOption("#member-role", "editor");
+  await page.fill("#member-password", "ProbeDreamFly2026x");
+  await page.click('button:has-text("Add team member")');
+  await page.waitForTimeout(2500);
+  log("an owner can add a colleague", (await page.textContent("body")).includes("Access Probe"));
+
+  // Editing yourself must not offer the two ways to lock yourself out.
+  await page.locator('li:has-text("' + EMAIL + '") button:has-text("Edit")').click();
+  await page.waitForTimeout(800);
+  log("your own role cannot be changed", (await page.locator("select#member-role").count()) === 0);
+  log(
+    "your own access cannot be withdrawn",
+    (await page.locator('input[type="checkbox"][name="isActive"]').count()) === 0,
+  );
+  log(
+    "you cannot remove yourself",
+    !(await page.textContent('li:has-text("' + EMAIL + '")')).includes("Remove"),
+  );
+
+  // The editor must not reach the page at all, nor see it in the menu.
+  const staff = await browser.newContext();
+  const staffPage = await staff.newPage();
+  await staffPage.goto(`${BASE}/admin/login`, { waitUntil: "domcontentloaded" });
+  await staffPage.fill("#email", "access-probe@example.com");
+  await staffPage.fill("#password", "ProbeDreamFly2026x");
+  await staffPage.click('button[type="submit"]');
+  await staffPage.waitForURL(`${BASE}/admin`, { timeout: 20000 }).catch(() => {});
+  log("a new colleague can sign in", staffPage.url().endsWith("/admin"));
+  log("an editor's menu has no team link", !(await staffPage.textContent("body")).includes("People & Access"));
+  await staffPage.goto(`${BASE}/admin/team`, { waitUntil: "domcontentloaded" });
+  await staffPage.waitForTimeout(800);
+  log("an editor is refused the team page", !staffPage.url().includes("/admin/team"), staffPage.url().replace(BASE, ""));
+  await staff.close();
+
+  await removeAll("/admin/team", "Access Probe", "Remove");
+
   // --------------------------------------------------------- tidy up again
   const visasRemoved = await removeAll("/admin/visa", "Test Destination", "Delete destination");
   // The list was re-read by removeAll before it returned 0, so this reads the

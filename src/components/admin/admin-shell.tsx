@@ -13,7 +13,14 @@ import type { SessionUser } from "@/lib/auth/session";
  * A short, fixed list. This panel manages the website — it is deliberately not
  * a second CRM (brief §14).
  */
-const NAV_GROUPS = [
+/** Mirrors src/lib/auth/guard.ts. Hiding a link is courtesy; the guard is the rule. */
+const RANK: Record<string, number> = { owner: 3, admin: 2, editor: 1 };
+
+const NAV_GROUPS: Array<{
+  label: string;
+  minimumRole?: string;
+  items: Array<{ href: string; label: string; exact?: boolean }>;
+}> = [
   {
     label: "Overview",
     items: [{ href: "/admin", label: "Dashboard", exact: true }],
@@ -33,6 +40,12 @@ const NAV_GROUPS = [
   {
     label: "Enquiries",
     items: [{ href: "/admin/enquiries", label: "All Enquiries" }],
+  },
+  {
+    label: "Team",
+    // Editors cannot open this, so they are not shown a door that bounces them.
+    minimumRole: "admin",
+    items: [{ href: "/admin/team", label: "People & Access" }],
   },
   {
     label: "Configuration",
@@ -60,7 +73,9 @@ export function AdminShell({
 
   const nav = (
     <nav aria-label="Admin" className="flex-1 overflow-y-auto px-3 py-5">
-      {NAV_GROUPS.map((group) => (
+      {NAV_GROUPS.filter(
+        (group) => !group.minimumRole || (RANK[user.role] ?? 0) >= (RANK[group.minimumRole] ?? 0),
+      ).map((group) => (
         <div key={group.label} className="mb-6 last:mb-0">
           <h2 className="px-3 pb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-white/35">
             {group.label}

@@ -277,6 +277,21 @@ export const enquiryFollowUpSchema = z.object({
   followUpAt: text(40),
 });
 
+/** Creating or editing a team member. The password is optional when editing. */
+export const teamMemberSchema = z.object({
+  id: text(40),
+  email: z.email("Enter a valid email address."),
+  name: required("Name", 120),
+  role: z.enum(["owner", "admin", "editor"]),
+  isActive: bool,
+  // Blank on an edit means "leave the password alone".
+  password: z.string().max(200).optional().default(""),
+});
+
+export const teamMemberDeleteSchema = z.object({
+  id: required("Team member", 40),
+});
+
 export const mediaUpdateSchema = z.object({
   id: required("Media", 40),
   altText: text(300),

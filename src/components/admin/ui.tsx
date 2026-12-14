@@ -102,6 +102,10 @@ const STATUS_TONE: Record<string, string> = {
   converted: "border-transparent bg-[#0f6b3f]/10 text-[#0f6b3f]",
   closed: "border-line bg-surface-alt text-ink-subtle",
   sample: "border-transparent bg-[#8c1d18]/10 text-[#8c1d18]",
+  // Team roles
+  owner: "border-transparent bg-navy-900 text-white",
+  admin: "border-line-gold bg-gold-50 text-gold-600",
+  editor: "border-line bg-surface-alt text-ink-muted",
   // Email replies
   sent: "border-transparent bg-[#0f6b3f]/10 text-[#0f6b3f]",
   queued: "border-line bg-surface-alt text-ink-muted",
