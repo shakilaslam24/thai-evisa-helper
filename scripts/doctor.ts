@@ -186,25 +186,40 @@ async function main() {
   else ok("Port", String(port));
 
   if (!(await portIsFree(port))) {
-    // Something is there. Ask it for robots.txt: this site always answers with
-    // its own admin rule, so "the site is already running" can be told apart
-    // from "another application has taken the port".
-    let mine = false;
-    try {
-      const response = await fetch(`http://127.0.0.1:${port}/robots.txt`, {
-        signal: AbortSignal.timeout(2000),
-      });
-      mine = (await response.text()).includes("Disallow: /admin");
-    } catch {
-      mine = false;
-    }
-    if (mine) ok("The site is already running", `http://localhost:${port}`);
-    else
+    // Something is there. Is it this site? Two cheap signals together: a
+    // robots.txt in the shape this site serves, and a sign-in page.
+    //
+    // Not `Disallow: /admin` alone, which was the first attempt: switching
+    // indexing off — which `demo:show` does deliberately — replaces the whole
+    // file with `Disallow: /`, and the check then reported a phantom port
+    // conflict on a machine that had just been set up.
+    const probe = async (path: string) => {
+      try {
+        const response = await fetch(`http://127.0.0.1:${port}${path}`, {
+          signal: AbortSignal.timeout(2000),
+        });
+        return response.ok ? await response.text() : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const robots = await probe("/robots.txt");
+    const login = await probe("/admin/login");
+    const looksLikeRobots = Boolean(
+      robots?.includes("User-Agent:") && robots.includes("Disallow:"),
+    );
+    const looksLikeLogin = Boolean(login?.includes('name="email"'));
+
+    if (looksLikeRobots && looksLikeLogin) {
+      ok("The site is already running", `http://localhost:${port}`);
+    } else {
       warn(
-        `Another application is listening on ${port}`,
-        "It did not answer as this site.",
-        `Stop it, or choose another port. lsof -i :${port} names the process.`,
+        `Something else is listening on ${port}`,
+        "It answered, but not as this site.",
+        `If that is the CRM or another app, stop it or choose another port. lsof -i :${port} names it.`,
       );
+    }
   }
 
   // --------------------------------------------------------------- database
@@ -292,11 +307,15 @@ async function main() {
             where: { isPlaceholder: false, slug: { startsWith: "thailand-escape" } },
           }),
         ]);
+        // Deliberately no count. This recognises demo records by a handful of
+        // known slugs, which is enough to answer "is any of it live?" but not
+        // "how much" — it once reported 5 while 20 were exposed. `demo:list`
+        // is the one that counts, and it is named here.
         if (demoVisas + demoTours > 0)
           warn(
             "Demo content is live",
-            `${demoVisas + demoTours} record(s) visible to visitors`,
-            "Run `npm run demo:hide` before launch, or `npm run demo:clear` to remove it. `npm run demo:list` shows what is exposed.",
+            "Visitors can see sample pages that are not real business information.",
+            "`npm run demo:list` shows exactly what. `npm run demo:hide` protects it again, `npm run demo:clear` removes it.",
           );
         else ok("Demo content is protected");
 

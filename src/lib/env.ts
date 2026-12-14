@@ -1,4 +1,5 @@
 import "server-only";
+import path from "node:path";
 import { resolveDatabaseUrl } from "./db-url";
 
 /**
@@ -40,3 +41,17 @@ export const env = {
   maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES ?? 8 * 1024 * 1024),
   trustProxy: process.env.TRUST_PROXY === "1",
 } as const;
+
+/**
+ * Absolute path of the upload directory.
+ *
+ * UPLOAD_DIR is a runtime setting — on a server it points at a mounted volume
+ * — so Turbopack cannot resolve it at build time and warns that it has to
+ * trace the whole project for filesystem dependencies, which slows every
+ * build. Nothing under this path is a module: it is a directory of images
+ * written after the build, and served by src/app/uploads/[...path]. The ignore
+ * comment says exactly that, in the one place the path is worked out.
+ */
+export function uploadRoot(): string {
+  return path.resolve(/*turbopackIgnore: true*/ process.cwd(), env.uploadDir);
+}

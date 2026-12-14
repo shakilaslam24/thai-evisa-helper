@@ -19,7 +19,13 @@ import Database from "better-sqlite3";
  */
 export function enableWriteAheadLog(databaseUrl: string): void {
   if (!databaseUrl.startsWith("file:")) return; // PostgreSQL and friends
-  const file = path.resolve(process.cwd(), databaseUrl.slice("file:".length));
+  // Same as the upload root in env.ts: DATABASE_URL is a runtime setting, the
+  // database is not a module, and without this Turbopack traces the whole
+  // project for filesystem dependencies on every build.
+  const file = path.resolve(
+    /*turbopackIgnore: true*/ process.cwd(),
+    databaseUrl.slice("file:".length),
+  );
   if (!existsSync(file)) return; // created by the first migration
 
   try {

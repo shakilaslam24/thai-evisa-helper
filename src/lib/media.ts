@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
-import { env } from "./env";
+import { env, uploadRoot } from "./env";
 
 /**
  * Media uploads.
@@ -84,7 +84,7 @@ export async function storeUpload(file: File): Promise<StoredFile> {
   }
 
   const originalName = sanitiseName(file.name);
-  const uploadDir = path.resolve(process.cwd(), env.uploadDir);
+  const uploadDir = uploadRoot();
   await mkdir(uploadDir, { recursive: true });
 
   const stem = randomBytes(16).toString("hex");
@@ -148,7 +148,7 @@ export async function deleteStoredFile(filename: string): Promise<void> {
   const safe = path.basename(filename);
   if (!safe || safe !== filename) return;
   try {
-    await unlink(path.join(path.resolve(process.cwd(), env.uploadDir), safe));
+    await unlink(path.join(/*turbopackIgnore: true*/ uploadRoot(), safe));
   } catch {
     // Already gone.
   }

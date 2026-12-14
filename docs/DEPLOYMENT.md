@@ -75,6 +75,11 @@ Then continue with **First deploy** below, as the `dreamfly` user, followed by
 Run this on your own machine, in a clean clone, and everything the server will
 do is exercised first. Roughly ten minutes.
 
+Steps 1–4 below are what `npm run setup` does in one command, if you only want
+to look at the site. The long form is here because a rehearsal is worth doing
+by hand once: each step is one the server will take, and you want to see each
+one succeed.
+
 ```bash
 # 1. clean checkout of what will be deployed
 git clone <repository> dreamfly-rehearsal
@@ -652,10 +657,12 @@ gitignored by design. Restore it from a backup, or point `DATABASE_URL` and
 Production refuses to start without one rather than falling back to a known
 development value.
 
-**"database is locked" during a deploy.** The site was still serving while
-`prisma migrate deploy` ran. Stop the service, run `npm run build`, start it
-again — see **Updating**. It is intermittent: the migration only needs the
-exclusive lock for an instant, so it usually gets it.
+**"database is locked" during a deploy.** `prisma migrate deploy` needs the
+database to itself for a moment, and something else had it open. Usually that
+is the site still serving — stop the service, run `npm run build`, start it
+again, as **Updating** describes. But it is anything holding the file: a
+`prisma studio` left open, a second deploy running, a script of your own. It
+is intermittent, because the exclusive lock is only needed for an instant.
 
 **"P3005: The database schema is not empty" from `prisma migrate deploy`.**
 Prisma found a database with tables in it that it has no migration record for,

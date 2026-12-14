@@ -5,6 +5,7 @@
   "description": "Official website for DreamFly Consultancy \u2014 Fly Beyond Your Dreams.",
   "scripts": {
     "postinstall": "prisma generate",
+    "setup": "tsx scripts/setup.ts",
     "dev": "node scripts/serve.mjs dev",
     "build": "prisma generate && prisma migrate deploy && next build",
     "start": "node scripts/serve.mjs start",

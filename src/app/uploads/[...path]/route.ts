@@ -3,7 +3,7 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { NextResponse } from "next/server";
-import { env } from "@/lib/env";
+import { env, uploadRoot } from "@/lib/env";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,8 +49,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pat
     return new NextResponse("Not found", { status: 404 });
   }
 
-  const root = path.resolve(process.cwd(), env.uploadDir);
-  const filePath = path.join(root, filename);
+  const root = uploadRoot();
+  const filePath = path.join(/*turbopackIgnore: true*/ root, filename);
 
   // Belt and braces: the resolved path must still sit inside the upload root.
   if (!filePath.startsWith(root + path.sep)) {

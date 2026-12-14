@@ -15,8 +15,33 @@ details and SEO are all edited from the admin panel — no code changes required
 ## Quick start
 
 ```bash
-npm install                   # also generates the Prisma client
-cp .env.example .env          # then fill in SESSION_SECRET and NEXT_PUBLIC_SITE_URL
+npm install
+npm run setup
+npm start
+```
+
+`setup` writes `.env`, generates a session secret, creates and seeds the
+database, asks for your first administrator, puts the demo content on the page
+so there is something to look at, and builds. It is safe to run again: it never
+overwrites an existing `.env`, never touches an existing database beyond
+applying migrations, and never replaces an administrator that already exists.
+
+Then open `http://localhost:3100`, and sign in at `/admin/login`.
+
+To run it without being asked anything — provisioning a server, say:
+
+```bash
+ADMIN_EMAIL=you@example.com ADMIN_NAME="Your Name" ADMIN_PASSWORD='…' npm run setup
+```
+
+The demo content it exposes is for review only, and switches search-engine
+indexing off while it is visible. `npm run demo:hide` puts both back. Setup
+refuses to expose it at all unless the site is pointed at localhost.
+
+### Step by step instead
+
+```bash
+cp .env.example .env          # then fill in SESSION_SECRET
 npx prisma migrate deploy     # create the database
 npm run db:seed               # settings, homepage structure, sample content
 npm run admin:create          # create your first admin user
@@ -25,8 +50,6 @@ npm run dev                   # the port from .env (3100 by default)
 
 > The Prisma client is generated code and is not committed. `npm install` runs
 > `prisma generate` for you, so a fresh clone is ready to seed straight away.
-
-Sign in at `/admin/login`.
 
 ### Generate a session secret
 
@@ -52,6 +75,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 | `npm run test:audit`                             | Every page at 8 widths, 320px → 1920px                                  |
 | `npm run test:browsers`                          | iPhone, Android, iPad and desktop profiles; CSS and JS support baseline |
 | `npm run doctor`                                 | Checks the setup — env, database, port, build — and names the fix       |
+| `npm run setup`                                  | Everything a fresh machine needs, in one command                        |
 | `npm run demo:load` / `demo:list` / `demo:clear` | Demo content for design review                                          |
 | `npm run typecheck`                              | TypeScript, no emit                                                     |
 | `npm run db:migrate`                             | Create and apply a migration in development                             |
