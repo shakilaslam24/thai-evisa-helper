@@ -290,13 +290,43 @@ client address rather than `127.0.0.1`.
 ## Updating
 
 ```bash
+cd /srv/dreamfly-website
 git pull
 npm ci
-npm run build        # runs prisma generate + migrate deploy, then builds
-sudo systemctl restart dreamfly
+npm run backup
+
+sudo systemctl stop dreamfly
+npm run build        # prisma generate + migrate deploy, then builds
+sudo systemctl start dreamfly
 ```
 
-Take a backup before any deploy that includes a migration.
+**Stop the service first.** `npm run build` runs `prisma migrate deploy`, which
+needs the database to itself for a moment. With the site serving, that
+sometimes fails — not every time, which is worse than always:
+
+```
+Error: SQLite database error
+database is locked
+```
+
+The `&&` chain then stops, `next build` never runs, and the old build stays in
+place. Stopping the service first removes the question. The site is down for
+the length of the build, a minute or two.
+
+If that minute matters, build first and keep the stop to the migration — but
+only when the update's migrations are additive (new tables or nullable
+columns), since the build then prerenders against the old schema:
+
+```bash
+npx prisma generate
+npx next build
+sudo systemctl stop dreamfly
+npx prisma migrate deploy
+sudo systemctl start dreamfly
+```
+
+Take a backup before any deploy that includes a migration — `npm run backup`
+above does it unconditionally, which is the safer habit.
 
 ---
 
@@ -425,9 +455,20 @@ restored. Two cron jobs cover the routine part; the rest is a short list.
 ```bash
 cd /srv/dreamfly-website
 npm run doctor                 # disk, database, build, demo content, indexing
+npm audit --omit=dev           # see below before acting on it
 sudo certbot renew --dry-run   # proves renewal still works before it matters
 sudo apt update && sudo apt upgrade -y
 ```
+
+`npm audit` is monthly rather than quarterly because of what three months
+actually produced: between September and December 2026, Next.js alone
+accumulated advisories for cache poisoning of ISR pages in self-hosted
+applications, SSRF and unauthenticated remote code execution in image
+optimization, and HttpOnly cookie exposure — all of which this site is exposed
+to. `npm audit fix`, without `--force`, cleared them inside 16.x. Read
+docs/SECURITY.md before acting on any advisory, and run the whole suite after
+upgrading, following **Updating** so the migration is not fighting a running
+server.
 
 **Once a quarter:**
 
@@ -435,8 +476,6 @@ sudo apt update && sudo apt upgrade -y
   point a local checkout at it, and sign in. A backup nobody has restored is a
   hope, not a backup. `npm test` exercises the mechanism; this proves your
   actual data comes back.
-- `npm audit --omit=dev` — read what a new advisory touches before acting on
-  the severity label; see docs/SECURITY.md.
 - `npm outdated` — Next.js and Prisma patch releases are worth taking. Run the
   full suite afterwards, not just the build.
 
@@ -612,6 +651,11 @@ gitignored by design. Restore it from a backup, or point `DATABASE_URL` and
 **"Missing required environment variable SESSION_SECRET".** Set it in `.env`.
 Production refuses to start without one rather than falling back to a known
 development value.
+
+**"database is locked" during a deploy.** The site was still serving while
+`prisma migrate deploy` ran. Stop the service, run `npm run build`, start it
+again — see **Updating**. It is intermittent: the migration only needs the
+exclusive lock for an instant, so it usually gets it.
 
 **"P3005: The database schema is not empty" from `prisma migrate deploy`.**
 Prisma found a database with tables in it that it has no migration record for,

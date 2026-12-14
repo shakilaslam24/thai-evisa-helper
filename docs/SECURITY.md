@@ -110,18 +110,27 @@ failure must not take down the operation it describes.
 
 ## Known advisories
 
-`npm audit` reports four high-severity advisories. All four arrive through the
-`prisma` CLI, which is a **devDependency**:
+Checked 14 December 2026, on Next 16.5.1 / Prisma 7.10.1 / sharp 0.35.6 /
+zod 4.6.7.
 
-| Package                               | Reaches the running site?                                                                                                                                                                                                   |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mysql2`                              | No. Pulled in by the Prisma CLI so it can talk to MySQL. This site is SQLite; neither `@prisma/client` nor `@prisma/adapter-better-sqlite3` references it, and both advisories need a connection to a hostile MySQL server. |
-| `deepmerge-ts` (via `@prisma/config`) | No. Used by the CLI when it reads `prisma.config.ts`, a file in this repository. The stack-exhaustion case needs an attacker-supplied object graph.                                                                         |
+`npm audit` reports three high-severity advisories. All three arrive through
+the `prisma` CLI, which is a **devDependency**:
+
+| Package                                | Reaches the running site?                                                                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prisma` → `@prisma/config` → `effect` | No. The CLI reads `prisma.config.ts`, a file in this repository, at build time. The ReDoS case needs an attacker-supplied template literal. |
 
 Do **not** run `npm audit fix --force`. It "fixes" these by downgrading to
 Prisma 6, which this project cannot run: Prisma 7 moved the datasource URL into
 `prisma.config.ts` and the SQLite driver adapter changed shape. The real fix is
 a Prisma 7 patch release; check with `npm outdated prisma` and upgrade normally.
+
+Plain `npm audit fix`, without `--force`, is safe and is how the upgrade of
+14 December was done: it took Next from 16.3.4 to 16.5.1 and cleared eight
+advisories that did reach the running site, among them cache poisoning of ISR
+pages in self-hosted applications, SSRF and unauthenticated remote code
+execution in image optimization, and HttpOnly cookie exposure. Run the whole
+suite afterwards, not just the build.
 
 Re-run `npm audit --omit=dev` after any dependency change, and read what a new
 advisory actually touches before acting on the severity label.
