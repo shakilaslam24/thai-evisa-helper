@@ -738,3 +738,32 @@ table.data td input[type="checkbox"], table.data th input[type="checkbox"] {
 body.is-dragging-card { cursor:grabbing; }
 body.is-dragging-card .bcard { cursor:grabbing; }
 .bcard:active { cursor:grabbing; }
+
+/* ── WhatsApp handoff ──────────────────────────────────────────────────────
+   WhatsApp's own green, so the button reads as "this leaves the CRM and
+   opens a chat" without anyone having to read the label. */
+.btn--wa { background:#1da851; border-color:#1da851; color:#fff; }
+.btn--wa:hover:not(:disabled) { background:#17913f; border-color:#17913f; }
+.btn--wa:disabled { background:var(--surface-2); border-color:var(--line); color:var(--muted); }
+
+.wa-preview {
+  width:100%; min-height:190px; font-family:inherit; font-size:14px; line-height:1.7;
+  padding:12px 14px; border-radius:12px; border:1px solid var(--line);
+  background:var(--surface-2); color:var(--text); resize:vertical;
+}
+.wa-bubble {
+  white-space:pre-wrap; font-size:13.5px; line-height:1.75; padding:12px 14px;
+  border-radius:4px 14px 14px 14px; background:var(--brand-100); color:var(--text);
+  border:1px solid var(--line); margin:12px;
+}
+
+/* ── New-version bar ──────────────────────────────────────────────────────
+   Sits above everything, asks, and never reloads under someone mid-form. */
+.updatebar {
+  position:fixed; left:50%; transform:translateX(-50%); bottom:18px; z-index:90;
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center;
+  max-width:calc(100vw - 32px); padding:10px 14px; border-radius:14px;
+  background:var(--sidebar); color:#e9edf6; font-size:13.5px;
+  box-shadow:0 12px 32px rgba(8,13,22,.4);
+}
+@media (max-width:480px) { .updatebar { left:16px; right:16px; transform:none; max-width:none; } }

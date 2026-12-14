@@ -2,6 +2,7 @@ import {
   el, card, kv, badge, table, fmtDate, fmtDateTime, money, toast, toastError,
   formModal, confirmDialog, clear,
 } from '../ui.js';
+import { waButton, messageFor, previewAndSend, trackingLink } from '../whatsapp.js';
 import { api, qs } from '../api.js';
 import { store, can, canDelete, listValues } from '../store.js';
 import { navigate, parseHash } from '../router.js';
@@ -264,6 +265,26 @@ export async function fileDetailView({ id }) {
       can('invoices') ? el('button', {
         class: 'btn btn--accent', text: '+ Invoice',
         onClick: () => invoiceForm(null, refresh, { file: f }),
+      }) : null,
+      // The two messages this office actually sends about a file: where it has
+      // got to, and what paperwork is still missing.
+      waButton({
+        phone: f.customer_phone, kind: 'status', label: '💬 Status',
+        small: false,
+        values: () => ({
+          name: f.customer_name, reference: f.reference_no,
+          status: f.status, link: trackingLink(f.reference_no),
+        }),
+      }),
+      f.missing_documents > 0 ? waButton({
+        phone: f.customer_phone, kind: 'documents', label: `💬 Ask for ${f.missing_documents} docs`,
+        small: false,
+        values: () => ({
+          name: f.customer_name, reference: f.reference_no,
+          documents: (res.checklist || [])
+            .filter((item) => item.status === 'Missing')
+            .map((item) => `• ${item.name}`).join('\n'),
+        }),
       }) : null,
       // Clients check their own status with this link — no login needed.
       el('button', {

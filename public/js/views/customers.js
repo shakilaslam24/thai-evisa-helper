@@ -2,6 +2,7 @@ import {
   el, card, kv, badge, table, fmtDate, fmtDateTime, money, toast, toastError,
   formModal, confirmDialog, initials,
 } from '../ui.js';
+import { waButton, canWhatsApp } from '../whatsapp.js';
 import { api, qs } from '../api.js';
 import { store, can, canDelete } from '../store.js';
 import { navigate } from '../router.js';
@@ -122,9 +123,11 @@ export async function customerDetailView({ id }) {
     ]),
     el('div', { class: 'detail-head__actions' }, [
       c.phone ? el('a', { class: 'btn', href: `tel:${c.phone}`, text: '📞 Call' }) : null,
-      c.whatsapp ? el('a', {
-        class: 'btn', target: '_blank', rel: 'noopener',
-        href: `https://wa.me/${String(c.whatsapp).replace(/[^0-9]/g, '')}`, text: '💬 WhatsApp',
+      // A local number like 01711223344 has to gain its country code before
+      // wa.me will open anything, which the old plain link did not do.
+      canWhatsApp(c.whatsapp || c.phone) ? waButton({
+        phone: c.whatsapp || c.phone, kind: 'welcome', label: '💬 WhatsApp', small: false,
+        values: () => ({ name: c.full_name || c.given_name }),
       }) : null,
       editable ? el('button', { class: 'btn', text: 'Follow-up', onClick: () => followupForm(c, refresh, 'customer') }) : null,
       editable ? el('button', { class: 'btn', text: 'Meeting', onClick: () => meetingForm({ ...c, full_name: c.full_name }, refresh, 'customer') }) : null,

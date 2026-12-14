@@ -3,6 +3,7 @@ import { renderLogin } from './login.js';
 import { buildShell, renderNav, refreshNotifications, applyTheme } from './shell.js';
 import { route, setNotFound, startRouter } from './router.js';
 import { installPalette } from './palette.js';
+import { installPwa } from './pwa.js';
 import { el } from './ui.js';
 
 import dashboardView from './views/dashboard.js';
@@ -83,6 +84,7 @@ async function startApp() {
 
 async function boot() {
   applyTheme();
+  installPwa();
   const user = await loadSession();
   if (!user) {
     renderLogin(root, (signedIn) => { store.user = signedIn; startApp(); });

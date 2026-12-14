@@ -2,6 +2,7 @@ import {
   el, card, badge, table, fmtDate, fmtDateTime, money, toast, toastError, formModal,
   confirmDialog, modal, closeModal, clear, statCard, field,
 } from '../ui.js';
+import { waButton, canWhatsApp } from '../whatsapp.js';
 import { api, qs } from '../api.js';
 import { store, can, canDelete, listValues } from '../store.js';
 import { navigate } from '../router.js';
@@ -499,6 +500,16 @@ export async function invoiceDetailView({ id }) {
         title: 'Opens the print dialog — choose "Save as PDF"',
         onClick: () => window.print(),
       }),
+      // Chasing an unpaid invoice is the message this office sends most, so the
+      // amount outstanding goes into it already worded.
+      due > 0.001 && canWhatsApp(inv.customer_phone || inv.partner_phone) ? waButton({
+        phone: inv.customer_phone || inv.partner_phone, kind: 'payment',
+        label: '💬 Payment reminder',
+        values: () => ({
+          name: inv.customer_name || inv.partner_name, reference: inv.invoice_no,
+          amount: money(inv.total, inv.currency), due: money(due, inv.currency),
+        }),
+      }) : null,
       can('payments') && due > 0.001 ? el('button', {
         class: 'btn btn--sm btn--accent', text: '৳ Record payment',
         onClick: () => paymentForm(inv, refresh),

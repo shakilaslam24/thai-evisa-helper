@@ -47,6 +47,8 @@ app.use((req, res, next) => {
     "font-src 'self'",
     "connect-src 'self'",
     "object-src 'none'",
+    // The installed-app manifest and its icons come from this origin too.
+    "manifest-src 'self'",
     "frame-ancestors 'self'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -123,6 +125,14 @@ for (const [route, file] of Object.entries(OCR_FILES)) {
 // The worker asks for the language file by this exact name.
 app.get('/vendor/ocr/4.0.0_best_int/eng.traineddata.gz', (req, res) =>
   res.redirect(301, '/vendor/ocr/eng.traineddata.gz'));
+
+// The worker file itself must stay fresh, otherwise a browser can keep serving
+// last week's worker and with it last week's cached app.
+app.get('/sw.js', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, max-age=0, must-revalidate');
+  res.setHeader('Service-Worker-Allowed', '/');
+  res.sendFile(path.join(__dirname, '..', 'public', 'sw.js'));
+});
 
 app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'] }));
 

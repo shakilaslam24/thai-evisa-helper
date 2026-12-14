@@ -7,11 +7,14 @@ import { store, loadReferenceData, can } from '../store.js';
 import { pageHead, partnerOptions, trackingUrl } from './common.js';
 import { qrSvg } from '../qr.js';
 import { parseHash, navigate } from '../router.js';
+import { fillTemplate } from '../whatsapp.js';
+import { canInstall, promptInstall } from '../pwa.js';
 
 const TABS = [
   ['company', 'Company details'],
   ['invoice', 'Invoice template'],
   ['tracking', 'Tracking link & QR'],
+  ['whatsapp', 'WhatsApp messages'],
   ['lists', 'Countries, services & lists'],
   ['users', 'Users & roles'],
   ['notifications', 'Notification settings'],
@@ -25,6 +28,7 @@ export default function settingsView() {
     clear(host).append(spinner());
     const builders = {
       company: companyPanel, invoice: invoicePanel, tracking: trackingPanel,
+      whatsapp: whatsappPanel,
       lists: listsPanel, users: usersPanel, notifications: notificationsPanel,
     };
     const node = await builders[active]();
@@ -149,6 +153,95 @@ const LIST_TYPES = [
   ['checklist_item', 'Default document checklist', 'Added to every new file automatically'],
   ['lead_status', 'Lead statuses', 'Built-in stages cannot be removed — add your own'],
   ['file_status', 'File statuses', 'Built-in stages cannot be removed — add your own'],
+];
+
+/**
+ * The four messages the office sends on WhatsApp.
+ *
+ * These are what a client actually reads, so they are written in Bangla and
+ * editable here — a template that sounds like software is worse than no
+ * template at all. Nothing is sent from this screen; the staff member sees
+ * the finished message and presses send inside WhatsApp.
+ */
+async function whatsappPanel() {
+  const s = store.settings;
+  const sample = {
+    name: 'Karim Uddin', reference: 'DF-2026-0007', status: 'Under Processing',
+    amount: '৳ 45,000', due: '৳ 15,000', company: s.company_name || 'DreamFly Consultancy',
+    link: `${window.location.origin}/track.html`,
+    documents: '• Passport copy\n• Bank statement',
+  };
+
+  const previews = el('div', { class: 'stack' });
+  const paint = (form) => {
+    const values = form ? formValues(form) : s;
+    clear(previews).append(el('div', { class: 'grid grid--2' }, TEMPLATES.map(([key, label]) =>
+      card(`${label} — as the client sees it`, el('div', { class: 'wa-bubble',
+        text: fillTemplate(values[`wa_${key}_template`] ?? s[`wa_${key}_template`], sample) || '(empty)' }),
+      { flush: true }))));
+  };
+
+  const panel = settingsForm(TEMPLATES.map(([key, label]) => ({
+    name: `wa_${key}_template`, label, type: 'textarea', span: true,
+    value: s[`wa_${key}_template`], rows: 5,
+  })), {
+    title: 'WhatsApp message templates',
+    description: 'Written in Bangla and filled in before the chat opens. '
+      + 'Placeholders you can use: {name} {reference} {status} {amount} {due} '
+      + '{documents} {link} {company}. A placeholder with nothing to fill it is '
+      + 'removed, so the client never sees stray braces.',
+    onSaved: () => paint(null),
+  });
+
+  const form = panel.querySelector('form');
+  form.addEventListener('input', () => paint(form));
+  paint(form);
+
+  // Installing is offered here because this is the page a new office visits
+  // once, on each phone, when it is being set up.
+  const install = el('div', { class: 'stack' });
+  const paintInstall = () => {
+    clear(install);
+    if (window.matchMedia('(display-mode: standalone)').matches) {
+      install.append(card('Phone & desktop app', el('p', { class: 'muted mt-0',
+        text: 'DreamFly is already running as an installed app on this device.' })));
+      return;
+    }
+    install.append(card('Phone & desktop app', el('div', { class: 'stack' }, [
+      el('p', { class: 'muted mt-0',
+        text: 'DreamFly can be installed like an app, with its own icon and no browser bar. '
+          + 'Records still come from the office server, so a connection is needed to read them — '
+          + 'installing just makes it open faster and feel like an app.' }),
+      canInstall()
+        ? el('button', {
+          class: 'btn btn--primary', text: '📲 Install on this device',
+          onClick: async (e) => { e.target.disabled = true; await promptInstall(); paintInstall(); },
+        })
+        : el('p', { class: 'small muted' }, [
+          el('strong', { text: 'To install by hand: ' }),
+          'on Android Chrome open the ⋮ menu and choose "Add to Home screen". '
+          + 'On an iPhone open Safari\u2019s share button and choose "Add to Home Screen". '
+          + 'On a desktop look for the install icon at the right of the address bar. '
+          + 'Installing needs HTTPS, so it only appears once the office domain has a certificate.',
+        ]),
+    ])));
+  };
+  paintInstall();
+  window.addEventListener('dreamfly:installable', paintInstall);
+
+  return el('div', { class: 'stack' }, [
+    panel,
+    el('h2', { class: 'mt-2', text: 'Preview' }),
+    previews,
+    install,
+  ]);
+}
+
+const TEMPLATES = [
+  ['status', 'Status update'],
+  ['payment', 'Payment reminder'],
+  ['documents', 'Missing documents'],
+  ['welcome', 'Welcome message'],
 ];
 
 async function listsPanel() {

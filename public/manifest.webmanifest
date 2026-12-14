@@ -1,0 +1,29 @@
+{
+  "name": "DreamFly Consultancy CRM",
+  "short_name": "DreamFly",
+  "description": "Customer, lead, B2B partner, file and invoice management for DreamFly Consultancy.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1b3a",
+  "theme_color": "#0b1b3a",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "/assets/brand/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/brand/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/brand/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Today's work", "short_name": "Today", "url": "/#/dashboard",
+      "icons": [{ "src": "/assets/brand/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Pipeline board", "short_name": "Pipeline", "url": "/#/files?view=board",
+      "icons": [{ "src": "/assets/brand/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Add a lead", "short_name": "New lead", "url": "/#/leads?new=1",
+      "icons": [{ "src": "/assets/brand/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Unpaid invoices", "short_name": "Unpaid", "url": "/#/invoices?status=Unpaid",
+      "icons": [{ "src": "/assets/brand/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
