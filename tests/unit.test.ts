@@ -6,6 +6,7 @@ import { whatsappHref, whatsappMessage, structuredWhatsAppMessage } from "../src
 import { parseList, serialiseList, labelFor, labelsFor, VISA_CATEGORIES } from "../src/lib/list.ts";
 import { slugify, paragraphs, lines, flagEmoji, safeHref } from "../src/lib/format.ts";
 import { enquirySubmissionSchema } from "../src/lib/validation/enquiry.ts";
+import { parseMapEmbed } from "../src/lib/maps.ts";
 
 describe("password hashing", () => {
   it("verifies a correct password", async () => {
@@ -199,5 +200,63 @@ describe("enquiry validation", () => {
   it("rejects an invalid email but allows an empty one", () => {
     assert.equal(enquirySubmissionSchema.safeParse({ type: "general", ...base, email: "" }).success, true);
     assert.equal(enquirySubmissionSchema.safeParse({ type: "general", ...base, email: "nope" }).success, false);
+  });
+});
+
+describe("Google Maps embed", () => {
+  const EMBED =
+    "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3652.1!2d90.41!3d23.79";
+
+  it("accepts the whole snippet Google hands you", () => {
+    const snippet = `<iframe src="${EMBED}" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`;
+    const result = parseMapEmbed(snippet);
+    assert.equal(result.ok, true);
+    if (result.ok) assert.equal(result.url, EMBED);
+  });
+
+  it("accepts a bare address too", () => {
+    const result = parseMapEmbed(EMBED);
+    assert.equal(result.ok, true);
+    if (result.ok) assert.equal(result.url, EMBED);
+  });
+
+  it("undoes the entity encoding in a copied snippet", () => {
+    const result = parseMapEmbed(
+      `<iframe src="https://www.google.com/maps/embed?pb=1&amp;q=Dhaka"></iframe>`,
+    );
+    assert.equal(result.ok, true);
+    if (result.ok) assert.ok(result.url.includes("?pb=1&q=Dhaka"));
+  });
+
+  it("treats an empty field as no map", () => {
+    const result = parseMapEmbed("   ");
+    assert.equal(result.ok, true);
+    if (result.ok) assert.equal(result.url, "");
+  });
+
+  it("refuses an iframe pointing somewhere else", () => {
+    // The address ends up in an iframe on a public page; a mistaken paste must
+    // not quietly put another site there.
+    const result = parseMapEmbed('<iframe src="https://example.com/evil"></iframe>');
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.match(result.error, /Only Google Maps embeds/);
+  });
+
+  it("tells you when you copied the share link instead of the embed", () => {
+    const result = parseMapEmbed("https://www.google.com/maps/place/Dhaka");
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.match(result.error, /not an embed/);
+  });
+
+  it("refuses an insecure address", () => {
+    const result = parseMapEmbed("http://www.google.com/maps/embed?pb=1");
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.match(result.error, /https/);
+  });
+
+  it("explains an iframe with no src", () => {
+    const result = parseMapEmbed("<iframe width=600></iframe>");
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.match(result.error, /no src/);
   });
 });

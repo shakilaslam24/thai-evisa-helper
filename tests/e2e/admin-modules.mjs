@@ -414,6 +414,43 @@ try {
     );
   }
 
+  // ------------------------------------------ the map, pasted as Google gives it
+  await goAdmin("/admin/settings");
+  const mapSnippet =
+    '<iframe src="https://www.google.com/maps/embed?pb=!1m18!1d3651.9!2d90.4125&amp;zoom=16" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy"></iframe>';
+  await page.fill('textarea[name="googleMapsEmbed"]', mapSnippet);
+  await page.click('button:has-text("Save settings")');
+  await page.waitForTimeout(2500);
+  const storedMap = await page.inputValue('textarea[name="googleMapsEmbed"]');
+  log(
+    "a whole Google Maps snippet is accepted and stored as its address",
+    storedMap.startsWith("https://www.google.com/maps/embed?") && !storedMap.includes("<iframe"),
+    storedMap.slice(0, 48),
+  );
+  log("the entity encoding in a copied snippet is undone", storedMap.includes("&zoom=16"));
+
+  await anonPage.goto(`${BASE}/contact?cb=${Date.now()}`, { waitUntil: "domcontentloaded" });
+  await anonPage.waitForTimeout(800);
+  log(
+    "the map reaches the contact page",
+    (await anonPage.locator('iframe[title*="office location"]').count()) === 1,
+  );
+
+  // An address on another host must be refused: it would end up in an iframe
+  // on a public page.
+  await page.fill('textarea[name="googleMapsEmbed"]', '<iframe src="https://example.com/x"></iframe>');
+  await page.click('button:has-text("Save settings")');
+  await page.waitForTimeout(2500);
+  log(
+    "an embed pointing off Google is refused",
+    (await page.textContent("body")).includes("Only Google Maps embeds"),
+  );
+
+  await page.fill('textarea[name="googleMapsEmbed"]', "");
+  await page.click('button:has-text("Save settings")');
+  await page.waitForTimeout(2500);
+  log("the map field clears again", (await page.inputValue('textarea[name="googleMapsEmbed"]')) === "");
+
   // ------------------------------------- marketing: admin set, site honours
   // The question this answers is the one the agency actually asked: when I
   // change something here, does it work out there? Ad tags are the sharpest

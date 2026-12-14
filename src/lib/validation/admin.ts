@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseMapEmbed } from "@/lib/maps";
 
 /** Shared field builders so admin schemas stay consistent. */
 const text = (max = 300) => z.string().trim().max(max).optional().default("");
@@ -41,7 +42,22 @@ export const globalSettingsSchema = z.object({
   city: text(120),
   country: text(120),
   googleMapsUrl: url("Google Maps URL"),
-  googleMapsEmbed: url("Google Maps embed URL"),
+  // Accepts the whole <iframe …> snippet Google gives you, or just the URL.
+  // Stores the URL either way — see src/lib/maps.ts.
+  googleMapsEmbed: z
+    .string()
+    .trim()
+    .max(4000)
+    .optional()
+    .default("")
+    .transform((value, ctx) => {
+      const result = parseMapEmbed(value);
+      if (!result.ok) {
+        ctx.addIssue({ code: "custom", message: result.error });
+        return z.NEVER;
+      }
+      return result.url;
+    }),
   facebookUrl: url("Facebook URL"),
   instagramUrl: url("Instagram URL"),
   tiktokUrl: url("TikTok URL"),

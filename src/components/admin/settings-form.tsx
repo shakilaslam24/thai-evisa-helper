@@ -159,11 +159,12 @@ export function SettingsForm({ settings, media }: { settings: Settings; media: M
             />
           </FullWidth>
           <FullWidth>
-            <Input
-              label="Google Maps embed URL"
+            <Textarea
+              label="Google Maps embed"
               name="googleMapsEmbed"
+              rows={3}
               defaultValue={kept("googleMapsEmbed", settings.googleMapsEmbed)}
-              hint='In Google Maps choose Share → Embed a map, then copy only the src="…" URL. The map appears on the Contact page once this is set.'
+              hint="In Google Maps: Share → Embed a map → Copy HTML. Paste the whole thing here — the whole <iframe …> block is fine, and so is just the address. The map appears on the Contact page as soon as it is saved."
               error={error("googleMapsEmbed")}
             />
           </FullWidth>
