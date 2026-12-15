@@ -1,0 +1,8 @@
+node_modules/
+data/
+data-*/
+*.log
+.DS_Store
+.env
+backups/
+backups-*/
