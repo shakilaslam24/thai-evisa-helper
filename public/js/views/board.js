@@ -63,11 +63,66 @@ export function pipelineBoard({ query, onQueryChange }) {
 
   const DRAG_THRESHOLD = 6;        // px of movement before it counts as a drag
   const TOUCH_HOLD_MS = 220;       // press-and-hold before a finger starts dragging
+  const EDGE_ZONE = 90;            // px from an edge where the board starts scrolling
+  const EDGE_SPEED = 22;           // px per frame at the very edge
   let drag = null;
 
-  function columnUnder(x, y) {
+  /**
+   * Scrolls the board while a card is held near its edge.
+   *
+   * Twelve stages are far wider than any screen -- on a laptop, seven of the
+   * columns are off to the right -- so without this a card simply cannot be
+   * dragged to Approved or Completed: the target is not on screen to drop it
+   * on. Holding the card near an edge now pulls the board along, the way a
+   * board like this is expected to behave.
+   */
+  function edgeScroll(d, x) {
+    const board = d.board;
+    if (!board) return;
+    const box = board.getBoundingClientRect();
+    let speed = 0;
+    if (x < box.left + EDGE_ZONE) speed = -EDGE_SPEED * Math.min(1, (box.left + EDGE_ZONE - x) / EDGE_ZONE);
+    else if (x > box.right - EDGE_ZONE) speed = EDGE_SPEED * Math.min(1, (x - (box.right - EDGE_ZONE)) / EDGE_ZONE);
+
+    if (!speed) { stopEdgeScroll(d); return; }
+    d.edgeSpeed = speed;
+    if (d.edgeFrame) return;
+    const step = () => {
+      if (!drag || !d.edgeSpeed) { d.edgeFrame = 0; return; }
+      const before = board.scrollLeft;
+      board.scrollLeft += d.edgeSpeed;
+      // Stop at either end rather than spinning a frame loop for nothing.
+      if (board.scrollLeft === before) { d.edgeFrame = 0; return; }
+      d.edgeFrame = requestAnimationFrame(step);
+    };
+    d.edgeFrame = requestAnimationFrame(step);
+  }
+
+  function stopEdgeScroll(d) {
+    d.edgeSpeed = 0;
+    if (d.edgeFrame) { cancelAnimationFrame(d.edgeFrame); d.edgeFrame = 0; }
+  }
+
+  /**
+   * The column a point belongs to.
+   *
+   * There are live gaps between the columns, and the board keeps a little
+   * padding under them, so a card let go a few pixels off a column used to
+   * do nothing at all -- the card simply sprang back with no explanation.
+   * Anywhere inside the board now counts as the column in that stripe.
+   */
+  function columnUnder(x, y, from) {
     const el = document.elementFromPoint(x, y);
-    return el ? el.closest('.bcol') : null;
+    const hit = el ? el.closest('.bcol') : null;
+    if (hit) return hit;
+    const board = from || (el && el.closest('.board'));
+    if (!board) return null;
+    const box = board.getBoundingClientRect();
+    if (x < box.left || x > box.right || y < box.top || y > box.bottom) return null;
+    return [...board.querySelectorAll('.bcol')].find((c) => {
+      const r = c.getBoundingClientRect();
+      return x >= r.left - 7 && x <= r.right + 7;
+    }) || null;
   }
 
   function endDrag(commit) {
@@ -75,19 +130,21 @@ export function pipelineBoard({ query, onQueryChange }) {
     const d = drag;
     drag = null;
     clearTimeout(d.holdTimer);
+    stopEdgeScroll(d);
     d.ghost?.remove();
     d.node.classList.remove('is-dragging');
     document.querySelectorAll('.bcol.is-over').forEach((c) => c.classList.remove('is-over'));
     document.body.classList.remove('is-dragging-card');
     try { d.node.releasePointerCapture(d.pointerId); } catch { /* already gone */ }
     if (!commit || !d.started) return;
-    const col = columnUnder(d.lastX, d.lastY);
+    const col = columnUnder(d.lastX, d.lastY, d.board);
     const status = col?.dataset.status;
     if (status && status !== d.file.status) move(d.file, status, d.node);
   }
 
   function beginDrag(d) {
     d.started = true;
+    d.board = d.node.closest('.board');
     d.node.classList.add('is-dragging');
     document.body.classList.add('is-dragging-card');
     const box = d.node.getBoundingClientRect();
@@ -134,8 +191,9 @@ export function pipelineBoard({ query, onQueryChange }) {
       }
       e.preventDefault();
       positionGhost(drag, e.clientX, e.clientY);
+      edgeScroll(drag, e.clientX);
       document.querySelectorAll('.bcol.is-over').forEach((c) => c.classList.remove('is-over'));
-      const col = columnUnder(e.clientX, e.clientY);
+      const col = columnUnder(e.clientX, e.clientY, drag.board);
       if (col && col.dataset.status !== drag.file.status) col.classList.add('is-over');
     });
 

@@ -678,13 +678,17 @@ table.data td input[type="checkbox"], table.data th input[type="checkbox"] {
 }
 .board-hint { margin-top:10px; }
 .board {
-  display:flex; gap:12px; overflow-x:auto; padding-bottom:10px; align-items:flex-start;
+  display:flex; gap:12px; overflow-x:auto; padding-bottom:10px; align-items:stretch;
   scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch;
 }
+/* Every column is the same height, so an empty one is as easy to drop a card
+   on as a full one. With columns sized to their contents, "Approved" with no
+   files was a 113px strip while "Submitted" was 648px, and a card let go just
+   below the short one quietly sprang back. */
 .bcol {
   flex:0 0 268px; max-width:268px; background:var(--surface-2); border:1px solid var(--border);
-  border-radius:12px; display:flex; flex-direction:column; max-height:72vh; scroll-snap-align:start;
-  border-top:3px solid var(--border-strong);
+  border-radius:12px; display:flex; flex-direction:column; max-height:72vh; min-height:240px;
+  scroll-snap-align:start; border-top:3px solid var(--border-strong);
 }
 .bcol--warn   { border-top-color:var(--warn-fg); }
 .bcol--info   { border-top-color:var(--info-fg); }
@@ -738,6 +742,10 @@ table.data td input[type="checkbox"], table.data th input[type="checkbox"] {
 }
 body.is-dragging-card { cursor:grabbing; }
 body.is-dragging-card .bcard { cursor:grabbing; }
+/* Snapping fights the edge auto-scroll -- each frame's small step snaps back
+   to the nearest column, so the board never moves and the far stages stay
+   out of reach. Snap is for ordinary browsing, not for a drag in progress. */
+body.is-dragging-card .board { scroll-snap-type:none; }
 .bcard:active { cursor:grabbing; }
 
 /* ── WhatsApp handoff ──────────────────────────────────────────────────────
