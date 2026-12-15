@@ -192,6 +192,10 @@ export async function readPassportImage(file, onProgress) {
   const number = best.checks.passport_no ? best.fields.passport_no : '';
   if (number && (votes.get(number) || 0) < 2) {
     best.checks.passport_no = false;
+    // ok is what the footer button reads from, and it was settled inside the
+    // parser before this refusal existed -- leaving it alone offered "Use
+    // these details" over a passport number struck through in red.
+    best.ok = false;
     best.problems = [...best.problems,
       'Only one reading of the photograph produced this passport number, and a check '
       + 'digit alone cannot confirm it — type it in by hand.'];
