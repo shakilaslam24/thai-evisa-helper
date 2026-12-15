@@ -826,7 +826,10 @@ body.is-dragging-card .board { scroll-snap-type:none; }
   border:1px solid var(--border); border-radius:8px; overflow-x:auto;
   background:#fff; padding:6px;
 }
-.scan-strip img { display:block; max-width:none; height:auto; image-rendering:crisp-edges; }
+/* Fitted to the width rather than shown at full size: the question this strip
+   answers is "was the whole zone in the frame, and was there a reflection
+   across it", and half a line with a scrollbar hides exactly that. */
+.scan-strip img { display:block; width:100%; height:auto; image-rendering:crisp-edges; }
 @media (max-width:560px) {
   .scanfield { grid-template-columns:1fr auto; }
   .scanfield__label { grid-column:1/-1; }

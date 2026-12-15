@@ -412,21 +412,33 @@ export function parseMrz(raw) {
   const dob = mrzDate(birth, 'birth');
   const passportExpiry = mrzDate(expiry, 'expiry');
 
-  // Only when the arithmetic itself disagreed. A number held back for want of
-  // corroboration has already said so, in its own words, just above.
-  if (!repaired.ok) problems.push('The passport number did not pass its check digit — type it in by hand.');
+  // Only when the arithmetic itself disagreed, and only when nothing more
+  // specific has been said already: two notices about one field read as two
+  // separate faults.
+  if (!repaired.ok && !repaired.ambiguous) {
+    problems.push('The passport number did not pass its check digit — type it in by hand.');
+  }
   if (!checks.dob || !dob) problems.push('The date of birth did not pass its check digit.');
   if (!checks.expiry || !passportExpiry) problems.push('The expiry date did not pass its check digit.');
   if (!surname && !given_name) problems.push('No name could be read.');
+
+  // Nationality has no check digit, so a misread goes unnoticed by the
+  // arithmetic -- and "B6D" is not a country. Three capitals is the least a
+  // country code can be, and when the field does not manage even that, line 1's
+  // issuing state stands in: for all but a handful of passports it is the same
+  // three letters, and it is a second place on the page to have read them from.
+  const code = (c) => (/^[A-Z]{3}$/.test(c) ? c : '');
+  const nationalityCode = code(nationality) || code(issuer);
+  const issuerCode = code(issuer) || code(nationality);
 
   const fields = {
     given_name,
     surname,
     passport_no: passportNo.replace(/</g, ''),
-    nationality: DEMONYMS[nationality] || COUNTRIES[nationality] || nationality.replace(/</g, '') || null,
-    nationality_code: nationality,
-    nationality_country: COUNTRIES[nationality] || nationality.replace(/</g, '') || null,
-    issuing_country: COUNTRIES[issuer] || issuer,
+    nationality: DEMONYMS[nationalityCode] || COUNTRIES[nationalityCode] || nationalityCode || null,
+    nationality_code: nationalityCode || null,
+    nationality_country: COUNTRIES[nationalityCode] || nationalityCode || null,
+    issuing_country: COUNTRIES[issuerCode] || issuerCode || null,
     dob,
     passport_expiry: passportExpiry,
     gender: sexChar === 'M' ? 'Male' : sexChar === 'F' ? 'Female' : null,

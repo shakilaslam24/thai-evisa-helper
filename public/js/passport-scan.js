@@ -308,8 +308,15 @@ export function scanPassport(onAccept) {
    */
   function review(result, file, raw) {
     const { fields, checks, problems, lines } = result;
+    // Coerced, because these three always have an answer: they are the fields
+    // with a check digit. Left as undefined when nothing could be read at all,
+    // they fell through to the advisory meant for the fields that have no
+    // check digit, and a blank passport number was labelled "compare with the
+    // passport" as though the scanner had merely declined to vouch for it.
     const verified = {
-      passport_no: checks.passport_no, dob: checks.dob, passport_expiry: checks.expiry,
+      passport_no: Boolean(checks.passport_no),
+      dob: Boolean(checks.dob),
+      passport_expiry: Boolean(checks.expiry),
     };
     const refused = [];
 
