@@ -86,7 +86,14 @@ inside the app under **Settings**.
 | **Staff performance** | Leads handled, conversions, follow-ups completed, overdue items, meetings, files, approvals, rejections and revenue per team member. |
 | **Notifications** | In-app alerts for due and overdue follow-up, meeting reminders, interview dates, payment dues and missing documents. Overdue items re-notify daily rather than once, escalate to managers after two days, show an unread count in the browser tab, and can pop desktop alerts. |
 | **Client tracking** | A public page at `/track.html` where a client enters their passport number and name to see their own application status, key dates and outstanding documents — no login, rate limited, and carrying none of the internal record. Every invoice prints a QR code that opens it. |
-| **Settings** | Company profile, invoice and file-reference numbering, the public tracking link and its invoice QR code, nine editable dropdown lists (countries, services, lead sources, document categories, payment methods, meeting types, the default file checklist, plus custom lead and file statuses), users and roles, notification switches. |
+| **Getting around** | A command palette on `Ctrl`+`K` (or `/`) that jumps to any screen, starts any record and searches customers, files, invoices and passport numbers at once. Recent choices are remembered per browser. |
+| **Pipeline board** | The case-file list as columns by status, with the same filters. Cards drag between columns with a mouse, a finger or a pen, and every card has a Move button for keyboard and screen-reader use. Reopening a finished file asks first. |
+| **Saved views** | A named filter per person per module, optionally shared with the office, so a daily "unpaid, this month, mine" is one chip instead of four dropdowns. |
+| **Bulk actions** | Assign, move status or set a date on up to 200 files at once, in a single transaction. Archived files are refused, and finished files are never reopened in a batch. |
+| **WhatsApp** | One-click handoff to WhatsApp with the message already written in Bangla — status update, payment reminder, missing documents, welcome. Templates are editable in Settings with a live preview. Local numbers gain their country code automatically. Nothing is sent without a person pressing send. |
+| **Passport scanning** | Reads the machine-readable zone from a photograph of the passport page and fills in name, passport number, nationality, date of birth, sex and expiry. Every field is checked against its ICAO check digit, and the recognition runs on the device — the image is never uploaded. |
+| **Installable app** | Installs to a phone or desktop home screen with its own icon. The app shell is cached so it opens instantly on a weak connection; records always come from the server. |
+| **Settings** | Company profile, invoice and file-reference numbering, the public tracking link and its invoice QR code, the four WhatsApp message templates, nine editable dropdown lists (countries, services, lead sources, document categories, payment methods, meeting types, the default file checklist, plus custom lead and file statuses), users and roles, notification switches. |
 
 ## User roles
 
@@ -205,8 +212,15 @@ public/
   css/app.css     Design system (light + dark)
   js/             ES modules — no build step
     api.js  store.js  ui.js  router.js  shell.js  login.js  app.js
-    views/        One view per module
-tools/evisa/      Standalone passport OCR helper (see below)
+    palette.js    Command palette (Ctrl+K)
+    whatsapp.js   Number normalisation, templates, wa.me handoff
+    mrz.js        ICAO 9303 machine-readable zone parsing and check digits
+    passport-scan.js  Camera/file capture, on-device OCR, confirmation step
+    pwa.js        Install prompt and new-version notice
+    views/        One view per module, plus board.js for the pipeline board
+  sw.js           Service worker — caches the shell, never data or documents
+  manifest.webmanifest
+tools/evisa/      The original standalone OCR helper (see below)
 docs/USER_GUIDE.md
 ```
 
@@ -218,6 +232,12 @@ docs/USER_GUIDE.md
 - Uploads are restricted by MIME type and size, stored under generated names, and served only through an authenticated endpoint.
 - Role checks are enforced on the server for every write, not only hidden in the UI.
 - The last active administrator cannot be demoted or deactivated.
+- Passport recognition runs inside the browser against engine and language files served from this
+  server, not a CDN. A passport photograph is never uploaded and never reaches a third party.
+- The service worker caches the app shell only. It never stores an `/api/` response, because a
+  cached list of files is a wrong list, and never stores anything under `/uploads/`, because those
+  are passport scans and bank statements — copies left in a phone's cache would turn a lost phone
+  into a data breach. Both rules are covered by tests.
 
 ## Testing
 
@@ -226,15 +246,31 @@ A step-by-step run-and-test guide, written in Bengali, is in
 starting the system and ticking off every module against the requirement
 document.
 
-## Passport OCR helper
+## Passport scanning
 
-The original Thai e-Visa OCR tool is preserved at `/tools/evisa/` — open
-<http://localhost:3000/tools/evisa/> to read passport MRZ details from an image
-before typing them into a customer profile. It runs entirely in the browser.
+Passport reading is built into the CRM: **Customers → 📷 Scan passport**, or the
+same button inside the customer form, or "Scan a passport" in the command
+palette. Photograph the page with the photo on it, keeping the two lines of
+`<<<` characters at the bottom in frame.
+
+Those two lines are the machine-readable zone defined by ICAO Doc 9303, and
+every field in them carries a check digit. That is what makes reading a passport
+by camera safe to rely on: a misread character almost always breaks a check
+digit, so the scanner reports a doubtful field instead of writing a wrong
+passport number onto a client's record. Where a camera confuses `O` for `0`, the
+reading is repaired and re-checked — and where two readings both fit, the
+scanner says so rather than guessing. Nothing is saved until a person has looked
+at the result and pressed save.
+
+If the light is bad or the passport is worn, the same dialog takes the two lines
+typed or pasted by hand, which is still far quicker and safer than retyping six
+separate fields.
+
+The original standalone Thai e-Visa OCR tool is preserved at `/tools/evisa/`.
 
 ## Future modules
 
-The data model and API were built to extend: WhatsApp and SMS reminders, email
-integration, a client portal, partner self-service login (the `partner` role and
-its scoping already exist), automated invoice sending, payment gateways and a
-mobile app can all be added without reshaping the database.
+The data model and API were built to extend: SMS reminders, email integration, a
+client portal, partner self-service login (the `partner` role and its scoping
+already exist), automated invoice sending and payment gateways can all be added
+without reshaping the database.

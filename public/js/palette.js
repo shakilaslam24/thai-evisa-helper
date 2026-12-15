@@ -39,6 +39,7 @@ const PLACES = [
 const ACTIONS = [
   ['Add a lead', '#/leads?new=1', '＋', 'leads'],
   ['Add a customer', '#/customers?new=1', '＋', 'customers'],
+  ['Scan a passport', '#/customers?scan=1', '📷', 'customers'],
   ['Open a new file', '#/files?new=1', '＋', 'files'],
   ['Create an invoice', '#/invoices?new=1', '＋', 'invoices'],
   ['Add a B2B partner', '#/partners?new=1', '＋', 'partners'],

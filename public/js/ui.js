@@ -106,14 +106,16 @@ export function badge(value, tone) {
 /* -------------------------------- toasts -------------------------------- */
 
 let toastHost = null;
-export function toast(message, kind = 'ok') {
+export function toast(message, kind = 'ok', ms) {
   if (!toastHost) {
     toastHost = el('div', { class: 'toasts' });
     document.body.append(toastHost);
   }
   const node = el('div', { class: `toast toast--${kind}`, text: message });
   toastHost.append(node);
-  setTimeout(() => node.remove(), kind === 'err' ? 6000 : 3500);
+  // A long message needs longer on screen than a two-word confirmation, so a
+  // caller can say how long; the defaults are unchanged.
+  setTimeout(() => node.remove(), ms || (kind === 'err' ? 6000 : 3500));
 }
 
 export const toastError = (err) =>

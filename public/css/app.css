@@ -356,6 +356,7 @@ fieldset.section > legend {
 }
 .toast--ok { border-left-color:var(--accent-600); }
 .toast--err { border-left-color:#dc2626; }
+.toast--warn { border-left-color:var(--accent-500); }
 @keyframes slidein { from { opacity:0; transform:translateY(8px); } }
 
 /* detail pages */
@@ -767,3 +768,49 @@ body.is-dragging-card .bcard { cursor:grabbing; }
   box-shadow:0 12px 32px rgba(8,13,22,.4);
 }
 @media (max-width:480px) { .updatebar { left:16px; right:16px; transform:none; max-width:none; } }
+
+/* ── Passport scanner ──────────────────────────────────────────────────────
+   Three equal choices, because on a phone the camera is the obvious one and
+   on an office desktop it is the file or the keyboard. */
+.scan-start { width:100%; justify-content:center; border-style:dashed; }
+.scan-choices { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+@media (max-width:560px) { .scan-choices { grid-template-columns:1fr; } }
+.scan-choice {
+  flex-direction:column; gap:8px; padding:20px 12px; height:auto; text-align:center;
+  line-height:1.4; white-space:normal;
+}
+.scan-choice__icon { font-size:26px; line-height:1; }
+
+.scanbar { height:5px; border-radius:99px; background:var(--surface-2); overflow:hidden; }
+.scanbar__fill { height:100%; width:0; background:var(--brand-500); transition:width .25s ease; }
+
+/* The MRZ exactly as it was read, so a staff member can compare it with the
+   passport in their hand character by character. */
+.mrz-read, .mrz-input {
+  font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  font-size:12.5px; letter-spacing:.06em; line-height:1.9; white-space:pre;
+  overflow-x:auto; padding:12px 14px; border-radius:10px;
+  background:var(--surface-2); border:1px solid var(--line); color:var(--text); margin:0;
+}
+.mrz-input { width:100%; white-space:pre; resize:vertical; text-transform:uppercase; }
+
+.scanfields { display:grid; gap:2px; }
+.scanfield {
+  display:grid; grid-template-columns:150px 1fr auto; gap:12px; align-items:center;
+  padding:9px 12px; border-radius:8px;
+}
+.scanfield:nth-child(odd) { background:var(--surface-2); }
+.scanfield__label { color:var(--muted); font-size:12.5px; }
+.scanfield__value { font-weight:600; font-size:14px; word-break:break-word; }
+.scanfield__flag { font-size:11px; white-space:nowrap; }
+.scanfield__flag--ok { color:#1da851; }
+.scanfield__flag--bad { color:var(--danger-fg); font-weight:600; }
+@media (max-width:560px) {
+  .scanfield { grid-template-columns:1fr auto; }
+  .scanfield__label { grid-column:1/-1; }
+}
+
+.scan-problems {
+  padding:11px 14px; border-radius:10px; font-size:13px; line-height:1.7;
+  background:var(--accent-100); border:1px solid var(--accent-400); color:var(--text);
+}

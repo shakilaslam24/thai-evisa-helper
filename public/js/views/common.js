@@ -30,13 +30,15 @@ export const sourceOptions = () => listValues('lead_source');
 export function listPage({
   endpoint, route: routeName, columns, filters = [], searchPlaceholder = 'Search…',
   emptyText, emptyIcon, onRowClick, summary, title, subtitle, actions = [], extraTop,
-  onNew, bulk, savedViews = true,
+  onNew, onScan, bulk, savedViews = true,
 }) {
   const query = { ...parseHash().query };
   // `new=1` is how the command palette says "open the create form on arrival".
   // It is consumed here rather than sent to the server.
   const wantsNew = query.new === '1';
   delete query.new;
+  const wantsScan = query.scan === '1';
+  delete query.scan;
   const state = { page: Number(query.page) || 1, limit: 25 };
 
   const tableHost = el('div');
@@ -242,6 +244,8 @@ export function listPage({
   // A palette entry like "Add a lead" lands here with new=1; open the form once
   // the screen has drawn so it does not flash behind the dialog.
   if (wantsNew && typeof onNew === 'function') setTimeout(() => onNew(load), 0);
+  // ...and "Scan a passport" lands here with scan=1.
+  if (wantsScan && typeof onScan === 'function') setTimeout(() => onScan(load), 0);
 
   return el('div', { class: 'stack' }, [
     pageHead(title, subtitle, actions),

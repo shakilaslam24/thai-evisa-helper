@@ -1,8 +1,9 @@
 import {
   el, card, kv, badge, table, fmtDate, fmtDateTime, money, toast, toastError,
-  formModal, confirmDialog, initials,
+  formModal, confirmDialog, initials, formValues, closeModal,
 } from '../ui.js';
 import { waButton, canWhatsApp } from '../whatsapp.js';
+import { scanPassport } from '../passport-scan.js';
 import { api, qs } from '../api.js';
 import { store, can, canDelete } from '../store.js';
 import { navigate } from '../router.js';
@@ -44,10 +45,50 @@ const customerFields = (c = {}) => [
 
 export function customerForm(customer, onDone) {
   const editing = Boolean(customer?.id);
+
+  // Scanning replaces the dialog rather than stacking a second one on top, so
+  // whatever has already been typed is carried across and put back afterwards.
+  // A renewed passport is scanned the same way as a new client's first one.
+  const scanButton = el('button', {
+    class: 'btn btn--sm scan-start', type: 'button', text: '📷 Scan the passport to fill these in',
+    title: 'Reads the two lines at the bottom of the passport photo page, on this device',
+    onClick: (event) => {
+      const form = event.target.closest('form');
+      const typed = form ? formValues(form) : {};
+      closeModal();
+      scanPassport((scanned) => {
+        const merged = { ...customer, ...typed };
+        // 'Bangladeshi' is what the form pre-fills nationality with, so it
+        // counts as empty rather than as something a person chose.
+        const isEmpty = (key) => !merged[key] || !String(merged[key]).trim()
+          || (key === 'nationality' && merged[key] === 'Bangladeshi');
+
+        // A scan fills what is empty but never silently replaces what someone
+        // has typed or what is already on the record -- a renewed passport is
+        // a change to announce, not to make behind their back.
+        const differs = [];
+        for (const [key, value] of Object.entries(scanned)) {
+          if (isEmpty(key)) merged[key] = value;
+          else if (String(merged[key]) !== String(value)) differs.push([key, merged[key], value]);
+        }
+        customerForm(editing ? { ...merged, id: customer.id, version: customer.version } : merged, onDone);
+
+        if (differs.length) {
+          const labels = { passport_no: 'passport number', passport_expiry: 'expiry',
+            given_name: 'given name', surname: 'surname', dob: 'date of birth',
+            gender: 'gender', nationality: 'nationality' };
+          toast(`The passport says something different for ${differs.map(([k]) => labels[k] || k).join(', ')}`
+            + ' — the form kept what was already there. Change it by hand if the passport is right.',
+          'warn', 10000);
+        }
+      });
+    },
+  });
+
   formModal({
     title: editing ? `Edit customer — ${customer.given_name}` : 'Add new customer',
     wide: true,
-    fields: customerFields(customer || {}),
+    fields: [scanButton, ...customerFields(customer || {})],
     submitLabel: editing ? 'Save changes' : 'Create customer',
     onSubmit: async (values) => {
       const res = editing
@@ -66,13 +107,22 @@ export default function customersView() {
     endpoint: '/api/customers',
     route: 'customers',
     onNew: () => customerForm(null, (c) => navigate(`/customers/${c.id}`)),
+    onScan: () => scanPassport((scanned) => customerForm(scanned, (c) => navigate(`/customers/${c.id}`))),
     searchPlaceholder: 'Search name, passport number, phone or email…',
     emptyText: 'No customers match these filters',
     emptyIcon: '☺',
-    actions: [can('customers') ? el('button', {
-      class: 'btn btn--primary', text: '+ Add customer',
-      onClick: () => customerForm(null, (c) => navigate(`/customers/${c.id}`)),
-    }) : null],
+    actions: [
+      can('customers') ? el('button', {
+        class: 'btn', text: '📷 Scan passport',
+        title: 'Photograph a passport and start a customer from what it says',
+        onClick: () => scanPassport((scanned) =>
+          customerForm(scanned, (c) => navigate(`/customers/${c.id}`))),
+      }) : null,
+      can('customers') ? el('button', {
+        class: 'btn btn--primary', text: '+ Add customer',
+        onClick: () => customerForm(null, (c) => navigate(`/customers/${c.id}`)),
+      }) : null,
+    ],
     filters: [
       { name: 'country', label: 'Country', type: 'select', options: countryOptions() },
       { name: 'service_type', label: 'Service', type: 'select', options: serviceOptions() },

@@ -347,7 +347,123 @@ lock yourself out.
 
 ---
 
-## 16. A suggested daily routine
+## 16. Working faster
+
+### The command palette
+
+Press `Ctrl`+`K` (`⌘`+`K` on a Mac), or just `/` when you are not typing in a
+box. One list appears with everything you can reach: every screen, "add a lead",
+"create an invoice", "unpaid invoices", and a live search across customers,
+files, invoices and passport numbers.
+
+Type a few letters — they do not have to be next to each other. "unpd" finds
+unpaid invoices, "pipe" finds the pipeline board. Arrow keys move, `Enter`
+opens, `Escape` closes. What you picked last is remembered, so the second time
+is one keystroke shorter.
+
+### The pipeline board
+
+On the Files screen, switch from **List** to **Board**. Every file becomes a
+card in the column of its current stage, so a glance tells you where the week's
+work is stuck.
+
+Drag a card to another column to change its status. It works with a mouse, with
+a finger on a phone (press and hold briefly first, so an ordinary swipe still
+scrolls the page) and with a pen. Every card also has a **Move →** button, which
+is what to use with a keyboard. Moving a finished file back into the pipeline
+asks first, because the client sees that change on the tracking page and the
+completion date is cleared.
+
+### Saved views
+
+Filter a list the way you like it, then press **Save this view** and give it a
+name. It comes back as a chip above the list. Administrators and managers can
+share a view with the whole office, which is how everyone ends up looking at the
+same "this week's submissions".
+
+### Doing one thing to many files
+
+On the Files list, tick the box at the left of each row — or the box in the
+header to take the whole page — and a bar appears at the bottom. From there you
+can assign them all to one staff member, move them all to a status, or set an
+interview, submission or embassy date on all of them at once.
+
+Up to 200 at a time, and either all of them change or none of them do. Archived
+files are refused, and finished files are never reopened in a batch — reopen
+those one at a time so it stays a deliberate act.
+
+---
+
+## 17. WhatsApp
+
+Wherever a client needs telling something, there is a green WhatsApp button:
+
+| Where | Message |
+| --- | --- |
+| A customer | Welcome |
+| A file | Status update, and "ask for the N missing documents" |
+| An unpaid invoice | Payment reminder with the amount outstanding |
+
+Pressing it shows the message first, already written in Bangla with the name,
+reference, status, amount or document list filled in. Read it, change anything
+you like, then press **Open WhatsApp** — the chat opens with the message typed
+and waiting. **Nothing is ever sent automatically.** You press send.
+
+Numbers stored the local way (`01711223344`) are given their country code
+automatically. A foreign client's number is left exactly as it is.
+
+Administrators can rewrite all four messages in **Settings → WhatsApp
+messages**, with a live preview of what the client will read.
+
+---
+
+## 18. Scanning a passport
+
+Instead of typing six fields off a passport, photograph it.
+
+**Customers → 📷 Scan passport**, or the same button inside the customer form,
+or "Scan a passport" in the command palette. Photograph the page with the photo
+on it, straight on, making sure the two lines of `<<<` characters along the very
+bottom are fully in the frame.
+
+Those two lines are the machine-readable zone, and every field in them carries a
+check digit — a built-in test of whether it was read correctly. The scanner
+shows you what it read, field by field, with a tick or a cross against each one,
+and then puts it into the customer form. **Nothing is saved until you press
+save.** Always compare the passport number against the passport before you do.
+
+It also warns you there and then if the passport has expired or runs out within
+six months, which is the most common reason an application is refused.
+
+If the light is bad or the passport is worn, choose **Type the two lines** and
+copy them by hand. It is still much quicker, and the check digits still protect
+you from a typing mistake.
+
+The picture never leaves the device. Reading happens inside the browser, so
+photographing a client's passport does not put a copy of it on any server.
+
+---
+
+## 19. Installing it as an app
+
+In **Settings → WhatsApp messages**, at the bottom, is **Install on this
+device**. It gives DreamFly its own icon on a phone home screen or a desktop,
+and opens it without a browser bar.
+
+- **Android (Chrome):** the ⋮ menu → "Add to Home screen".
+- **iPhone (Safari):** the share button → "Add to Home Screen".
+- **Desktop:** the install icon at the right of the address bar.
+
+Installing makes it open faster. It does not make it work offline — records
+always come from the office server, so a connection is still needed to read
+them. With no connection it says so plainly instead of showing a browser error.
+
+When a new version is deployed, a small bar appears offering **Reload now**. It
+never reloads under you while you are typing.
+
+---
+
+## 20. A suggested daily routine
 
 1. **Open the dashboard.** Clear "Overdue follow-up" first, then "Today's follow-up".
 2. **Check today's meetings** and prepare for them.
@@ -358,12 +474,11 @@ lock yourself out.
 
 ---
 
-## 17. Tips
+## 21. Tips
 
-- The top-bar search covers leads, customers, files, partners and invoices at once —
-  a passport number is usually the fastest way in.
-- Filtered lists are bookmarkable. Filter to "my overdue follow-ups" once and save
-  the link.
+- `Ctrl`+`K` is the fastest way to anything. A passport number typed into it goes
+  straight to the client.
+- Filtered lists are bookmarkable, and can be saved as a named view with one press.
 - Always complete a follow-up with the next one scheduled; that is what keeps the
   pipeline alive.
 - Use the note box on every timeline to record what was said on a call. Six months
