@@ -114,12 +114,28 @@ const OCR_FILES = {
   '/ocr/core-fallback.wasm.js': 'tesseract.js-core/tesseract-core-lstm.wasm.js',
   '/ocr/eng.traineddata.gz': '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
 };
+
+// The WebAssembly core has to be the one this version of tesseract.js expects,
+// so it is resolved from tesseract.js's own folder first. npm may hoist the
+// core to the top level or nest it beside the library depending on what else
+// is installed; resolving from the library's own directory gets the matching
+// pair either way, instead of serving a worker from one version a core from
+// another and finding out on a staff member's phone.
+const ROOT = path.join(__dirname, '..');
+const TESSERACT_DIR = (() => {
+  try { return path.dirname(require.resolve('tesseract.js/package.json', { paths: [ROOT] })); }
+  catch { return ROOT; }
+})();
+const resolveOcr = (file) => require.resolve(file, { paths: [TESSERACT_DIR, ROOT] });
+
 for (const [route, file] of Object.entries(OCR_FILES)) {
   app.get(`/vendor${route}`, (req, res) => {
-    res.sendFile(require.resolve(file, { paths: [path.join(__dirname, '..')] }), {
+    let resolved;
+    try { resolved = resolveOcr(file); } catch { res.status(404).end(); return; }
+    res.sendFile(resolved, {
       maxAge: '365d', immutable: true,
       headers: route.endsWith('.gz') ? { 'Content-Type': 'application/octet-stream' } : {},
-    }, (err) => { if (err) res.status(404).end(); });
+    }, (err) => { if (err && !res.headersSent) res.status(404).end(); });
   });
 }
 // The worker asks for the language file by this exact name.
