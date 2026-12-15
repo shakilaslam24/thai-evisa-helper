@@ -2,7 +2,7 @@ import {
   el, card, badge, table, fmtDate, fmtDateTime, money, toast, toastError, formModal,
   confirmDialog, modal, closeModal, clear, statCard, field,
 } from '../ui.js';
-import { waButton, canWhatsApp } from '../whatsapp.js';
+import { waButton } from '../whatsapp.js';
 import { api, qs } from '../api.js';
 import { store, can, canDelete, listValues } from '../store.js';
 import { navigate } from '../router.js';
@@ -502,7 +502,7 @@ export async function invoiceDetailView({ id }) {
       }),
       // Chasing an unpaid invoice is the message this office sends most, so the
       // amount outstanding goes into it already worded.
-      due > 0.001 && canWhatsApp(inv.customer_phone || inv.partner_phone) ? waButton({
+      due > 0.001 ? waButton({
         phone: inv.customer_phone || inv.partner_phone, kind: 'payment',
         label: '💬 Payment reminder',
         values: () => ({

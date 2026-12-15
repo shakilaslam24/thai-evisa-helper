@@ -2,7 +2,7 @@ import {
   el, card, kv, badge, table, fmtDate, fmtDateTime, money, toast, toastError,
   formModal, confirmDialog, initials, formValues, closeModal,
 } from '../ui.js';
-import { waButton, canWhatsApp } from '../whatsapp.js';
+import { waButton } from '../whatsapp.js';
 import { scanPassport } from '../passport-scan.js';
 import { api, qs } from '../api.js';
 import { store, can, canDelete } from '../store.js';
@@ -175,10 +175,14 @@ export async function customerDetailView({ id }) {
       c.phone ? el('a', { class: 'btn', href: `tel:${c.phone}`, text: '📞 Call' }) : null,
       // A local number like 01711223344 has to gain its country code before
       // wa.me will open anything, which the old plain link did not do.
-      canWhatsApp(c.whatsapp || c.phone) ? waButton({
+      // Shown even with no usable number, disabled and saying why -- the file
+      // screen has always done that, and a button that simply vanishes leaves
+      // a staff member wondering whether the feature is broken rather than
+      // noticing that the record needs a phone number.
+      waButton({
         phone: c.whatsapp || c.phone, kind: 'welcome', label: '💬 WhatsApp', small: false,
         values: () => ({ name: c.full_name || c.given_name }),
-      }) : null,
+      }),
       editable ? el('button', { class: 'btn', text: 'Follow-up', onClick: () => followupForm(c, refresh, 'customer') }) : null,
       editable ? el('button', { class: 'btn', text: 'Meeting', onClick: () => meetingForm({ ...c, full_name: c.full_name }, refresh, 'customer') }) : null,
       can('files') ? el('button', { class: 'btn btn--accent', text: '+ New file', onClick: () => fileForm(null, refresh, { customer: c }) }) : null,

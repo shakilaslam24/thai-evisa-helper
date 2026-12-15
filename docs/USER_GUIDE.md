@@ -426,11 +426,46 @@ or "Scan a passport" in the command palette. Photograph the page with the photo
 on it, straight on, making sure the two lines of `<<<` characters along the very
 bottom are fully in the frame.
 
-Those two lines are the machine-readable zone, and every field in them carries a
-check digit — a built-in test of whether it was read correctly. The scanner
-shows you what it read, field by field, with a tick or a cross against each one,
-and then puts it into the customer form. **Nothing is saved until you press
-save.** Always compare the passport number against the passport before you do.
+Those two lines are the machine-readable zone, and the passport number and both
+dates in them carry a check digit — a built-in test of whether they were read
+correctly.
+
+### What you will see
+
+The scanner shows three things:
+
+1. **The two lines as it read them**, in plain text.
+2. **The strip of the photograph it actually looked at.** When a reading goes
+   wrong this is usually the whole explanation — a thumb across a line, half the
+   zone out of frame, a reflection straight through the middle.
+3. **Each field with a mark against it:**
+
+| Mark | Meaning |
+|---|---|
+| `✓ check digit agrees` | Two separate readings of the photograph agreed, and the arithmetic checks out. |
+| `✓ corrected — check it against the passport` | A character was indistinct and was corrected. The arithmetic now agrees, but compare it with the passport. |
+| `✗ not confirmed — not filled in` | **Shown struck through and deliberately left out of the form.** |
+| `compare with the passport` | Name, nationality and sex carry no check digit of their own — nothing can verify them, so read them off the passport. |
+
+A field marked `✗` is never written into the form, even if you press the button.
+The button then reads **Use what passed** instead of **Use these details**.
+
+**Nothing is saved until you press save.**
+
+### Why it sometimes refuses a passport number
+
+A check digit is a single digit, so roughly one misreading in ten satisfies it
+by coincidence, and the other digits on the line cannot settle it — the way ICAO
+weights them, a reading that satisfies the number's own check digit satisfies
+the line's final digit too. So the scanner prepares the photograph several
+different ways and reads it more than once, and it only fills the number in when
+two of those readings produce the same nine characters. One reading on its own
+is shown but not used.
+
+This is why a poor photograph says "type it in by hand" rather than offering a
+number. A passport number that is wrong by one character is worse than one
+typed by hand, because it attaches a client's file to somebody else's document
+and nothing downstream will catch it.
 
 It also warns you there and then if the passport has expired or runs out within
 six months, which is the most common reason an application is refused.
@@ -438,6 +473,15 @@ six months, which is the most common reason an application is refused.
 If the light is bad or the passport is worn, choose **Type the two lines** and
 copy them by hand. It is still much quicker, and the check digits still protect
 you from a typing mistake.
+
+### Getting a good photograph
+
+- Lay the passport flat and photograph it **straight on**. A tilt of a few
+  degrees is corrected automatically; a steep angle is not.
+- Get the **whole width** of both bottom lines in the frame, including the
+  `<<<` at each end.
+- Avoid a reflection falling across the two lines. Moving the passport out of
+  direct light does more than any amount of retrying.
 
 The picture never leaves the device. Reading happens inside the browser, so
 photographing a client's passport does not put a copy of it on any server.

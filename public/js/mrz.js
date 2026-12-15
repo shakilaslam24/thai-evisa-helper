@@ -70,16 +70,72 @@ export function extractLines(raw) {
   for (let i = candidates.length - 2; i >= 0; i -= 1) {
     const a = candidates[i];
     const b = candidates[i + 1];
-    if (a && b && a.startsWith('P')) return [pad(a), pad(b)];
+    if (a && b && a.startsWith('P')) return [pad(a), alignLine2(b)];
   }
   if (candidates.length >= 2) {
-    return [pad(candidates[candidates.length - 2]), pad(candidates[candidates.length - 1])];
+    return [pad(candidates[candidates.length - 2]), alignLine2(candidates[candidates.length - 1])];
   }
   return null;
 }
 
 /** TD3 lines are exactly 44 characters; pad or trim to that. */
 const pad = (line) => (line.length >= 44 ? line.slice(0, 44) : line.padEnd(44, '<'));
+
+/** The three fields of line 2 that carry their own check digit. */
+const CHECKED_FIELDS = [[0, 9], [13, 19], [21, 27]];
+
+/** How many of line 2's three field check digits agree -- 0 to 3. */
+function agreement(line) {
+  let agreed = 0;
+  for (const [from, to] of CHECKED_FIELDS) {
+    // The passport number keeps its letters; the dates are numeric throughout.
+    const body = from === 0 ? line.slice(from, to) : digitsOnly(line.slice(from, to));
+    if (checkDigit(body) === digitsOnly(line.slice(to, to + 1))) agreed += 1;
+  }
+  return agreed;
+}
+
+/**
+ * Drops characters the camera invented inside line 2, rather than truncating.
+ *
+ * A single invented character shifts every field after it, and trimming the
+ * line to 44 keeps the shift while quietly losing the composite digit off the
+ * end -- which is how one bad photograph produced a passport number that was
+ * wrong in three places. The three field check digits are the way out: a
+ * deletion that puts the line back in step makes them agree, and a deletion
+ * anywhere else does not. Agreement has to actually improve, so a line that is
+ * merely long is trimmed as before rather than rearranged on a hunch.
+ */
+function alignLine2(line) {
+  let text = line;
+  while (text.length > 44) {
+    let best = text.slice(0, 44);
+    let bestScore = agreement(best);
+    if (bestScore === 3) return best;
+    for (let i = 0; i < text.length; i += 1) {
+      const candidate = text.slice(0, i) + text.slice(i + 1);
+      const score = agreement(pad(candidate));
+      if (score > bestScore) {
+        bestScore = score;
+        best = candidate;
+      }
+    }
+    if (best.length === text.length) break;
+    text = best;
+  }
+
+  // An invented character and a swallowed one cancel out in the length, so a
+  // line of exactly 44 can still be shifted in the middle. Three check digits
+  // that all start agreeing after one deletion is around a thousand to one
+  // against coincidence, so that -- and only that -- is taken as proof.
+  const padded = pad(text);
+  if (agreement(padded) >= 2) return padded;
+  for (let i = 0; i < padded.length; i += 1) {
+    const candidate = pad(padded.slice(0, i) + padded.slice(i + 1));
+    if (agreement(candidate) === 3) return candidate;
+  }
+  return padded;
+}
 
 /**
  * Turns a two-digit MRZ year into a four-digit one.
@@ -113,14 +169,58 @@ function mrzDate(six, kind) {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-/** MRZ name fields use < for spaces and << between surname and given names. */
+/**
+ * MRZ name fields use < for spaces and << between surname and given names.
+ *
+ * Everything after the given names is filler, and a camera reading filler off
+ * a creased or glared page will sometimes see letters in it. Those letters
+ * cannot be part of a name, because ICAO separates name components with a
+ * single <, never a run of them -- so the given names stop at the first gap.
+ * Joining across the gap instead is how "MOHAMMAD RAKIB" became
+ * "MOHAMMAD RAKIB CC" on a photograph taken in the dark.
+ */
 function readName(field) {
   const [surnamePart, ...rest] = field.split('<<');
   const tidy = (s) => s.replace(/</g, ' ').replace(/\s+/g, ' ').trim();
+  const given = [];
+  for (const part of rest) {
+    if (!part) break;
+    given.push(part);
+  }
   return {
     surname: tidy(surnamePart || ''),
-    given_name: tidy(rest.join(' ') || ''),
+    given_name: tidy(given.join(' ')),
   };
+}
+
+/**
+ * Puts line 1 back in step when the camera invented or dropped a character
+ * before the document code.
+ *
+ * Line 1 carries no check digit, so a single stray character at its start
+ * shifts the whole name one place and there is nothing in line 1 itself to
+ * notice it by -- a photograph tilted five degrees read "JP<BGDHOSSAIN" and
+ * gave the surname as "DHOSSAIN". Line 2 carries the evidence instead: its
+ * nationality is the issuing state for all but a handful of passports, and
+ * although that field has no check digit of its own it is wedged between the
+ * passport number and the birth date, which both do -- so when those agree the
+ * three letters are at least known to be in the right place. A shift is then
+ * accepted only when it makes the document code a P *and* lines the issuing
+ * state up with that nationality: four characters that have to fall in
+ * together, which stray noise will not manage.
+ */
+function alignLine1(line1, nationality) {
+  const fits = (text) => text[0] === 'P' && text.slice(2, 5) === nationality;
+  if (!/^[A-Z]{3}$/.test(nationality) || fits(line1)) return line1;
+  for (const shift of [1, 2]) {
+    const candidate = pad(line1.slice(shift));
+    if (fits(candidate)) return candidate;
+  }
+  // A dropped character is the same fault seen from the other side. Only the
+  // document code can be put back, because that is the one character of line 1
+  // whose value is known in advance.
+  const restored = pad(`P${line1}`);
+  return fits(restored) ? restored : line1;
 }
 
 /**
@@ -228,10 +328,11 @@ export function parseMrz(raw) {
   const checks = {};
 
   // ── Line 1: document type, issuing state, name ──────────────────────────
-  const documentCode = line1.slice(0, 2).replace(/</g, '');
+  const aligned = alignLine1(line1, lettersOnly(line2.slice(10, 13)));
+  const documentCode = aligned.slice(0, 2).replace(/</g, '');
   if (!documentCode.startsWith('P')) problems.push('This does not look like a passport page.');
-  const issuer = lettersOnly(line1.slice(2, 5));
-  const { surname, given_name } = readName(line1.slice(5, 44));
+  const issuer = lettersOnly(aligned.slice(2, 5));
+  const { surname, given_name } = readName(aligned.slice(5, 44));
 
   // ── Line 2: the fields with check digits ───────────────────────────────
   // The passport number may legitimately contain letters, so it keeps them;
@@ -256,17 +357,64 @@ export function parseMrz(raw) {
   passportNo = repaired.value;
   checks.passport_no = repaired.ok;
   if (repaired.ambiguous) problems.push('The passport number could be read more than one way — check it against the passport.');
-  checks.dob = checkDigit(birth) === birthCheck;
-  checks.expiry = checkDigit(expiry) === expiryCheck;
-  checks.optional = optional.replace(/</g, '') === '' || checkDigit(optional) === optionalCheck;
 
-  const composite = line2.slice(0, 10) + line2.slice(13, 20) + line2.slice(21, 43);
-  checks.composite = checkDigit(composite) === compositeCheck;
+  /** The composite digit implied by a given reading of the number and its digit. */
+  const compositeFor = (number, numberCheck) => checkDigit(number + numberCheck
+    + digitsOnly(line2.slice(13, 19)) + digitsOnly(line2.slice(19, 20))
+    + digitsOnly(line2.slice(21, 27)) + digitsOnly(line2.slice(27, 28))
+    + line2.slice(28, 42) + digitsOnly(line2.slice(42, 43)));
+
+  // Worth knowing, because it is tempting to assume otherwise: the composite
+  // digit cannot adjudicate the passport number. ICAO's composite weights the
+  // nine characters 7,3,1,7,3,1,7,3,1 -- exactly the weights the number's own
+  // check digit uses -- and then weights that digit by 7. So two readings that
+  // satisfy the same field digit differ by a multiple of ten there, and their
+  // composites are congruent too. Whenever the field digit is satisfied the
+  // composite follows, by construction. It genuinely does check the dates,
+  // whose weights are rotated by their position in the line, and it catches a
+  // line that has slipped out of step; it says nothing extra about these nine
+  // characters. The only independent witness for them is a second reading of
+  // the photograph, which is why the scanner asks two of them to agree.
+  // A check digit is arithmetic, and arithmetic is happy to agree about
+  // "3M3269" -- which is what a shifted line puts where the expiry belongs.
+  // Agreeing is therefore necessary but not sufficient: the field also has to
+  // be a value of the right shape, or the scanner would show a tick beside a
+  // blank box.
+  checks.dob = checkDigit(birth) === birthCheck && Boolean(mrzDate(birth, 'birth'));
+  checks.expiry = checkDigit(expiry) === expiryCheck && Boolean(mrzDate(expiry, 'expiry'));
+  checks.optional = optional.replace(/</g, '') === '' || checkDigit(optional) === optionalCheck;
+  if (!passportNo.replace(/</g, '')) checks.passport_no = false;
+
+  // Checked against the values actually believed rather than the raw pixels, so
+  // that a date read as "88O412" and corrected to "880412" is judged on the
+  // correction. What it is good for is the line as a whole: it spans both dates
+  // and the optional data with their weights rotated, so a line that has
+  // slipped out of step cannot satisfy it.
+  checks.composite = compositeFor(passportNo, passportCheck) === compositeCheck;
+
+  // A number read straight off the page and agreeing with its own check digit
+  // is evidence. A number that only agrees because characters were *changed* is
+  // a guess, and on a line the camera mangled it is a guess built on nothing --
+  // which is how a badly lit photograph once produced a confident "88X689123".
+  // The composite cannot referee this, for the reason set out above, so the
+  // test is whether the rest of the line read cleanly: both dates agreeing
+  // means the characters around the number were legible and in place.
+  checks.passport_no_repaired = repaired.repaired;
+  if (repaired.repaired && !(checks.dob && checks.expiry)) {
+    checks.passport_no = false;
+    problems.push('The passport number needed correcting and the rest of the line did not read cleanly — type it in by hand.');
+  }
+  if (repaired.repaired && !checks.composite) {
+    checks.passport_no = false;
+    problems.push('The passport number needed correcting and nothing else on the line agrees with the correction — type it in by hand.');
+  }
 
   const dob = mrzDate(birth, 'birth');
   const passportExpiry = mrzDate(expiry, 'expiry');
 
-  if (!checks.passport_no) problems.push('The passport number did not pass its check digit — type it in by hand.');
+  // Only when the arithmetic itself disagreed. A number held back for want of
+  // corroboration has already said so, in its own words, just above.
+  if (!repaired.ok) problems.push('The passport number did not pass its check digit — type it in by hand.');
   if (!checks.dob || !dob) problems.push('The date of birth did not pass its check digit.');
   if (!checks.expiry || !passportExpiry) problems.push('The expiry date did not pass its check digit.');
   if (!surname && !given_name) problems.push('No name could be read.');

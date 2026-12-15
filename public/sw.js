@@ -19,7 +19,7 @@
  * Bump CACHE_VERSION on every deploy. The app has no bundler and no hashed
  * filenames, so the version string is what retires the previous copy.
  */
-const CACHE_VERSION = 'dreamfly-v1';
+const CACHE_VERSION = 'dreamfly-v2';
 const SHELL = [
   '/',
   '/index.html',

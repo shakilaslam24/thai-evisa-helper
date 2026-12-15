@@ -24,11 +24,14 @@
  */
 import { el, modal, closeModal, toast, toastError, spinner } from './ui.js';
 import { parseMrz } from './mrz.js';
+import { loadImage, surveyImage, cutStrip, binarise, splitLines } from './mrz-image.js';
 
-/** The MRZ sits in the bottom quarter of the page; everything above is noise. */
-const MRZ_BAND = 0.26;
-/** Tesseract reads a tall, narrow strip badly; this width suits OCR-B well. */
-const TARGET_WIDTH = 1700;
+/** Each line is scaled to about this many pixels tall, which suits OCR-B. */
+const LINE_HEIGHT = 46;
+/** Line 1 of a passport MRZ carries a name: it can hold no digit at all. */
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ<';
+/** Line 2 mixes both, but never punctuation or lower case. */
+const ALNUM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<';
 
 let workerPromise = null;
 
@@ -55,14 +58,6 @@ async function getWorker(onProgress) {
         if (m.status && onProgress) onProgress(m.status, m.progress ?? 0);
       },
     });
-    await worker.setParameters({
-      // An MRZ uses this alphabet and nothing else. Restricting the character
-      // set is what stops "0" being read as "O" half the time.
-      tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<',
-      // The MRZ is a block of uniform text, which is what mode 6 expects.
-      tessedit_pageseg_mode: '6',
-      preserve_interword_spaces: '0',
-    });
     return worker;
   })();
   try {
@@ -74,81 +69,135 @@ async function getWorker(onProgress) {
 }
 
 /**
- * Crops to the MRZ band and prepares it for recognition.
+ * Reads one prepared image, holding it to the alphabet it is allowed to use.
  *
- * A phone photograph of a passport is far larger than the engine needs and
- * mostly shows things it should ignore. Cropping to the bottom band, scaling
- * to a width OCR-B reads well, and flattening to hard black and white is what
- * turns an unreliable read into a reliable one.
+ * Restricting the characters is worth more here than any amount of image
+ * work: a name line that cannot contain a digit will never return "RAHMAN1",
+ * and a number line held to capitals and digits will not return a comma.
  */
-async function prepareImage(source) {
-  const bitmap = await createImageBitmap(source);
-  const bandHeight = Math.round(bitmap.height * MRZ_BAND);
-  const scale = TARGET_WIDTH / bitmap.width;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bandHeight * scale);
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(bitmap, 0, bitmap.height - bandHeight, bitmap.width, bandHeight,
-    0, 0, canvas.width, canvas.height);
-  bitmap.close?.();
-
-  // Grey, then a threshold taken from the strip's own average brightness, so
-  // it copes with a photo taken under an office tube light and one taken in
-  // daylight without either being tuned by hand.
-  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const pixels = image.data;
-  let total = 0;
-  for (let i = 0; i < pixels.length; i += 4) {
-    const grey = (pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114);
-    pixels[i] = pixels[i + 1] = pixels[i + 2] = grey;
-    total += grey;
-  }
-  const mean = total / (pixels.length / 4);
-  const cut = mean * 0.82;
-  for (let i = 0; i < pixels.length; i += 4) {
-    const value = pixels[i] < cut ? 0 : 255;
-    pixels[i] = pixels[i + 1] = pixels[i + 2] = value;
-  }
-  ctx.putImageData(image, 0, 0);
-  return canvas;
-}
-
-/** Runs OCR over a prepared strip and returns its raw text. */
-async function readStrip(canvas, onProgress) {
+async function read(canvas, { whitelist, psm }, onProgress) {
   const worker = await getWorker(onProgress);
+  await worker.setParameters({
+    tessedit_char_whitelist: whitelist,
+    tessedit_pageseg_mode: psm,
+    preserve_interword_spaces: '0',
+    user_defined_dpi: '300',
+  });
   const { data } = await worker.recognize(canvas);
   return data.text || '';
 }
 
 /**
- * Reads a passport image and returns the parsed MRZ.
+ * How much of a reading can be trusted.
  *
- * Both the whole bottom band and a slightly taller crop are tried, because
- * how much of the page a phone photograph includes varies, and the first
- * result whose check digits agree is the one to trust.
+ * Every field on the second line carries a check digit, and the last one
+ * covers the whole line, so a reading can be marked out of 23 without anyone
+ * knowing what the passport actually says. That is what makes it safe to try
+ * the image several different ways and keep whichever attempt wins: the
+ * scanner is not choosing the answer it likes, it is choosing the only one
+ * whose arithmetic holds.
+ */
+function scoreOf(result) {
+  if (!result || !result.lines.length) return 0;
+  let score = 2;
+  if (result.checks.passport_no) score += 4;
+  if (result.checks.dob) score += 4;
+  if (result.checks.expiry) score += 4;
+  if (result.checks.composite) score += 5;
+  if (result.fields.surname) score += 1;
+  if (result.fields.given_name) score += 1;
+  if (result.fields.gender) score += 1;
+  if (/^[A-Z]{3}$/.test(result.fields.nationality_code || '')) score += 1;
+  return score;
+}
+const PERFECT = 23;
+
+/** Reads a strip line by line, which is markedly better than reading the block. */
+async function readByLine(strip, onProgress) {
+  const parts = splitLines(strip, 2);
+  if (!parts) return null;
+  const first = await read(parts[0], { whitelist: LETTERS, psm: '7' }, onProgress);
+  const second = await read(parts[1], { whitelist: ALNUM, psm: '7' }, onProgress);
+  return `${first.trim()}\n${second.trim()}`;
+}
+
+/**
+ * Reads a passport photograph.
+ *
+ * The photograph is measured once -- orientation, tilt, where the two lines
+ * actually are -- and then read several different ways until one of them
+ * satisfies the check digits. A clear photograph is answered by the first
+ * attempt; a difficult one costs a few seconds rather than a wrong passport
+ * number.
  */
 export async function readPassportImage(file, onProgress) {
-  const canvas = await prepareImage(file);
-  const text = await readStrip(canvas, onProgress);
-  let result = parseMrz(text);
-  if (!result.ok) {
-    // Second attempt on the raw, unthresholded strip: a dark photograph can
-    // lose thin strokes to the threshold, and a worn passport can gain them.
-    const bitmap = await createImageBitmap(file);
-    const band = Math.round(bitmap.height * (MRZ_BAND + 0.1));
-    const scale = TARGET_WIDTH / bitmap.width;
-    const plain = document.createElement('canvas');
-    plain.width = Math.round(bitmap.width * scale);
-    plain.height = Math.round(band * scale);
-    plain.getContext('2d').drawImage(bitmap, 0, bitmap.height - band, bitmap.width, band,
-      0, 0, plain.width, plain.height);
-    bitmap.close?.();
-    const second = parseMrz(await readStrip(plain, onProgress));
-    if (second.ok || (!result.lines.length && second.lines.length)) result = second;
+  const bitmap = await loadImage(file);
+  const survey = surveyImage(bitmap);
+
+  // Ordered so the attempt that usually wins is the one that runs first.
+  const plans = [
+    { name: 'lines', strip: () => binarise(cutStrip(bitmap, survey, { lineHeight: LINE_HEIGHT }), { radius: 18, delta: 12 }), byLine: true },
+    { name: 'block', strip: () => binarise(cutStrip(bitmap, survey, { lineHeight: LINE_HEIGHT }), { radius: 18, delta: 12 }), byLine: false },
+    { name: 'faint', strip: () => binarise(cutStrip(bitmap, survey, { lineHeight: LINE_HEIGHT }), { radius: 26, delta: 5 }), byLine: true },
+    { name: 'heavy', strip: () => binarise(cutStrip(bitmap, survey, { lineHeight: LINE_HEIGHT }), { radius: 12, delta: 22 }), byLine: true },
+    { name: 'grey', strip: () => cutStrip(bitmap, survey, { lineHeight: LINE_HEIGHT }), byLine: true },
+    { name: 'large', strip: () => binarise(cutStrip(bitmap, survey, { lineHeight: 68 }), { radius: 26, delta: 12 }), byLine: true },
+    // Last resort: ignore where the lines were found and take the bottom of
+    // the page, in case the photograph defeated the measurement entirely.
+    { name: 'bottom', strip: () => binarise(
+      cutStrip(bitmap, { skew: survey.skew, top: 0.68, bottom: 1 }, { lineHeight: LINE_HEIGHT }),
+      { radius: 18, delta: 12 }), byLine: false },
+  ];
+
+  // Every plan that produces a passport number its own check digit accepts
+  // gets a vote. One check digit is one decimal place, so a misread number
+  // still satisfies it one time in ten -- "TVN012345" did, off a tilted
+  // photograph, and no arithmetic on that line could tell. Two plans that
+  // prepared the image differently arriving at the same nine characters is
+  // the corroboration the arithmetic cannot give.
+  const votes = new Map();
+  let best = null;
+  let bestStrip = null;
+  for (let i = 0; i < plans.length; i += 1) {
+    const plan = plans[i];
+    let strip;
+    try { strip = plan.strip(); } catch { continue; }
+    let text = '';
+    try {
+      text = plan.byLine
+        ? (await readByLine(strip, (s, pr) => onProgress?.(s, (i + pr) / plans.length)))
+        : await read(strip, { whitelist: ALNUM, psm: '6' },
+          (s, pr) => onProgress?.(s, (i + pr) / plans.length));
+    } catch { continue; }
+    if (text === null) continue;
+    const parsed = parseMrz(text);
+    if (parsed.checks.passport_no && parsed.fields.passport_no) {
+      votes.set(parsed.fields.passport_no, (votes.get(parsed.fields.passport_no) || 0) + 1);
+    }
+    const score = scoreOf(parsed);
+    if (!best || score > best.score) {
+      best = { ...parsed, checks: { ...parsed.checks }, problems: [...parsed.problems], score };
+      bestStrip = strip;
+    }
+    // Stopping early is only safe once a second plan has agreed about the
+    // number, because nothing inside a single reading can confirm it.
+    if (score >= PERFECT && (votes.get(parsed.fields.passport_no) || 0) >= 2) break;
   }
-  return result;
+
+  bitmap.close?.();
+  if (!best) {
+    return { ok: false, fields: {}, checks: {}, lines: [],
+      problems: ['Nothing readable was found in that picture.'], strip: null, survey };
+  }
+  const number = best.checks.passport_no ? best.fields.passport_no : '';
+  if (number && (votes.get(number) || 0) < 2) {
+    best.checks.passport_no = false;
+    best.problems = [...best.problems,
+      'Only one reading of the photograph produced this passport number, and a check '
+      + 'digit alone cannot confirm it — type it in by hand.'];
+  }
+
+  return { ...best, strip: bestStrip, survey };
 }
 
 /**
@@ -248,48 +297,108 @@ export function scanPassport(onAccept) {
   }
 
   // ── Step 3: confirmation, which is where a person decides ──────────────
+  /**
+   * A field that failed its check digit is not offered to the form.
+   *
+   * This is the whole point of the check digits. A passport number read as
+   * BX09I2345 instead of BX0912345 looks entirely reasonable on screen, and
+   * is only discovered at an embassy counter weeks later. Where the
+   * arithmetic does not agree, the value is shown so it can be compared with
+   * the passport by eye, and the form is left empty for it to be typed.
+   */
   function review(result, file, raw) {
     const { fields, checks, problems, lines } = result;
-    const row = (label, value, trusted) => el('div', { class: 'scanfield' }, [
-      el('div', { class: 'scanfield__label', text: label }),
-      el('div', { class: 'scanfield__value', text: value || '—' }),
-      trusted === undefined ? null
-        : el('span', { class: `scanfield__flag scanfield__flag--${trusted ? 'ok' : 'bad'}`,
-          text: trusted ? '✓ check digit agrees' : '✗ check digit failed' }),
+    const verified = {
+      passport_no: checks.passport_no, dob: checks.dob, passport_expiry: checks.expiry,
+    };
+    const refused = [];
+
+    // A number the parser had to correct is accepted but never presented as
+    // simply verified: the arithmetic agrees with the correction, and only a
+    // person holding the passport can say whether the correction was right.
+    const mended = checks.passport_no_repaired;
+
+    const row = (label, value, key) => {
+      const state = key in verified ? verified[key] : undefined;
+      if (state === false && value) refused.push(label.toLowerCase());
+      const corrected = state === true && key === 'passport_no' && mended;
+      return el('div', { class: `scanfield${state === false ? ' scanfield--refused' : ''}` }, [
+        el('div', { class: 'scanfield__label', text: label }),
+        el('div', { class: 'scanfield__value', text: value || '—' }),
+        state === undefined
+          ? el('span', { class: 'scanfield__flag scanfield__flag--plain', text: 'compare with the passport' })
+          : el('span', { class: `scanfield__flag scanfield__flag--${state ? (corrected ? 'warn' : 'ok') : 'bad'}`,
+            text: state
+              ? (corrected ? '✓ corrected — check it against the passport' : '✓ check digit agrees')
+              : '✗ not confirmed — not filled in' }),
+      ]);
+    };
+
+    const fieldRows = el('div', { class: 'scanfields' }, [
+      row('Given name', fields.given_name),
+      row('Surname', fields.surname),
+      row('Passport number', fields.passport_no, 'passport_no'),
+      row('Date of birth', fields.dob, 'dob'),
+      row('Passport expiry', fields.passport_expiry, 'passport_expiry'),
+      row('Nationality', fields.nationality),
+      row('Gender', fields.gender),
     ]);
+
+    // What the scanner actually looked at. When a read goes wrong this is the
+    // one thing that explains why -- a thumb over a line, half the zone out
+    // of frame, a reflection straight across the middle.
+    let strip = null;
+    if (result.strip) {
+      strip = el('div', { class: 'scan-strip' },
+        el('img', { src: result.strip.toDataURL('image/png'),
+          alt: 'The part of the photograph the scanner read' }));
+    }
 
     clear(body).append(el('div', { class: 'stack' }, [
       lines.length ? el('pre', { class: 'mrz-read', text: lines.join('\n') }) : null,
+      strip,
       problems.length ? el('div', { class: 'scan-problems' }, problems.map((p) =>
         el('div', { text: `• ${p}` }))) : null,
-      el('div', { class: 'scanfields' }, [
-        row('Given name', fields.given_name),
-        row('Surname', fields.surname),
-        row('Passport number', fields.passport_no, checks.passport_no),
-        row('Date of birth', fields.dob, checks.dob),
-        row('Passport expiry', fields.passport_expiry, checks.expiry),
-        row('Nationality', fields.nationality),
-        row('Gender', fields.gender),
-      ]),
+      fieldRows,
+      refused.length
+        ? el('p', { class: 'small danger',
+          // Not always a failed check digit any more: a number can satisfy its
+          // own digit and still be held back when nothing else on the line, and
+          // no second reading of the photograph, agrees with it.
+          text: `The ${refused.join(' and ')} could not be confirmed, so `
+            + `${refused.length > 1 ? 'they are' : 'it is'} shown above but will not be filled `
+            + 'in. Photograph the passport again, or type the two lines by hand.' })
+        : null,
       el('p', { class: 'small muted',
-        text: 'Nothing is saved yet. These details go into the customer form, where you can '
-          + 'correct anything before saving.' }),
+        text: 'Nothing is saved yet. The name, nationality and sex carry no check digit of '
+          + 'their own, so compare those against the passport in the form before saving.' }),
     ]));
+
+    const fillable = Object.fromEntries(Object.entries(fields).filter(([key, value]) => {
+      if (!value) return false;
+      if (key === 'passport_no') return checks.passport_no;
+      if (key === 'dob') return checks.dob;
+      if (key === 'passport_expiry') return checks.expiry;
+      return true;
+    }));
+    const anything = Object.keys(fillable).length > 0;
 
     clear(footer).append(
       el('button', { class: 'btn', text: 'Scan again', onClick: chooseSource }),
       el('button', { class: 'btn', text: 'Edit the two lines', onClick: () => typeMrz(raw || lines.join('\n')) }),
       el('button', {
         class: `btn ${result.ok ? 'btn--primary' : ''}`,
-        text: result.ok ? 'Use these details' : 'Use anyway',
-        title: result.ok ? '' : 'Some fields failed their check digit — compare them with the passport first',
+        disabled: anything ? null : 'disabled',
+        text: result.ok ? 'Use these details' : 'Use what passed',
+        title: result.ok ? '' : 'Only the fields whose check digit agreed will be filled in',
         onClick: () => {
-          const usable = Object.fromEntries(Object.entries(fields).filter(([, v]) => v));
-          if (!Object.keys(usable).length) { toastError(new Error('Nothing was read to fill in')); return; }
+          if (!anything) { toastError(new Error('Nothing was read that can be trusted')); return; }
           closeModal();
-          onAccept(usable);
-          toast(result.ok ? 'Passport read — check the form before saving'
-            : 'Filled in, but some fields failed their check digit — compare them with the passport');
+          onAccept(fillable);
+          toast(result.ok
+            ? 'Passport read — check the name against the passport before saving'
+            : `Filled in what passed; ${refused.join(' and ')} left empty to type by hand`,
+          result.ok ? 'ok' : 'warn', result.ok ? undefined : 9000);
         },
       }),
     );

@@ -813,6 +813,20 @@ body.is-dragging-card .board { scroll-snap-type:none; }
 .scanfield__flag { font-size:11px; white-space:nowrap; }
 .scanfield__flag--ok { color:#1da851; }
 .scanfield__flag--bad { color:var(--danger-fg); font-weight:600; }
+.scanfield__flag--warn { color:var(--warn-fg); font-weight:600; }
+.scanfield__flag--plain { color:var(--text-faint); }
+/* A field that could not be confirmed is shown, but struck through, because it
+   is going nowhere near the form -- it is there to be compared by eye. */
+.scanfield--refused { background:var(--danger-bg) !important; }
+.scanfield--refused .scanfield__value { text-decoration:line-through; color:var(--danger-fg); }
+/* The exact strip of the photograph the scanner read. When a read goes wrong
+   this is what explains it: a thumb over a line, a reflection across it, or
+   half the zone out of frame. */
+.scan-strip {
+  border:1px solid var(--border); border-radius:8px; overflow-x:auto;
+  background:#fff; padding:6px;
+}
+.scan-strip img { display:block; max-width:none; height:auto; image-rendering:crisp-edges; }
 @media (max-width:560px) {
   .scanfield { grid-template-columns:1fr auto; }
   .scanfield__label { grid-column:1/-1; }
